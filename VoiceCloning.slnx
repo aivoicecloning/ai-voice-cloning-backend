@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/VoiceCloning.Api/VoiceCloning.Api.csproj" />
+    <Project Path="src/VoiceCloning.Application/VoiceCloning.Application.csproj" />
+    <Project Path="src/VoiceCloning.Domain/VoiceCloning.Domain.csproj" />
+    <Project Path="src/VoiceCloning.Infrastructure/VoiceCloning.Infrastructure.csproj" />
+    <Project Path="src/VoiceCloning.Worker/VoiceCloning.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/VoiceCloning.Tests/VoiceCloning.Tests.csproj" />
+  </Folder>
+</Solution>

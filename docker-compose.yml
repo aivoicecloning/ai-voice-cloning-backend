@@ -1,0 +1,43 @@
+# Backend for local development. Without VOICE_GATEWAY_URL a built-in stub answers with a tone instead of speech.
+name: voicecloning-dev
+
+x-backend: &backend
+  environment: &environment
+    DOTNET_ENVIRONMENT: Development
+    ConnectionStrings__Database: Host=postgres;Database=voicecloning;Username=voicecloning;Password=voicecloning
+    RabbitMq__Uri: amqp://guest:guest@rabbitmq:5672
+    VoiceGateway__BaseUrl: ${VOICE_GATEWAY_URL:-}
+    VoiceGateway__ApiKey: ${VOICE_GATEWAY_KEY:-}
+  volumes: [data:/data]
+  depends_on:
+    postgres: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
+
+services:
+  api:
+    <<: *backend
+    build: { context: ., target: api }
+    environment:
+      <<: *environment
+      ASPNETCORE_ENVIRONMENT: Development
+      Presets__Directory: /app/presets
+      Google__ClientId: ${GOOGLE_CLIENT_ID:-}
+    ports: ["127.0.0.1:5080:8080"]
+
+  worker:
+    <<: *backend
+    build: { context: ., target: worker }
+
+  postgres:
+    image: postgres:18.6-alpine3.24
+    environment: { POSTGRES_DB: voicecloning, POSTGRES_USER: voicecloning, POSTGRES_PASSWORD: voicecloning }
+    volumes: [postgres:/var/lib/postgresql]
+    healthcheck: { test: [CMD-SHELL, pg_isready -U voicecloning], interval: 5s, timeout: 3s, retries: 10 }
+
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    healthcheck: { test: [CMD, rabbitmq-diagnostics, -q, check_port_connectivity], interval: 10s, timeout: 10s, retries: 10 }
+
+volumes:
+  data:
+  postgres:

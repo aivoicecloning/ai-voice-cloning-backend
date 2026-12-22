@@ -1,0 +1,27 @@
+using Microsoft.Extensions.DependencyInjection;
+using VoiceCloning.Application.Analytics;
+using VoiceCloning.Application.Billing;
+using VoiceCloning.Application.Gateway;
+using VoiceCloning.Application.Identity;
+using VoiceCloning.Application.Speech;
+using VoiceCloning.Application.Voices;
+
+namespace VoiceCloning.Application;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddApplication(this IServiceCollection services) =>
+        services
+            .AddSingleton(TimeProvider.System)
+            .AddSingleton<LanguageCatalog>()
+            .AddScoped<AccountService>()
+            .AddScoped<UserDataEraser>()
+            .AddScoped<GuestRetention>()
+            .AddScoped<VoiceService>()
+            .AddScoped<WalletService>()
+            .AddScoped<OrderService>()
+            .AddScoped<SpeechService>()
+            .AddScoped<SpeechJobProcessor>()
+            .AddScoped<SpeechJobRecovery>()
+            .AddScoped<AnalyticsService>();
+}

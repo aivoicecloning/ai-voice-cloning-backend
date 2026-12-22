@@ -1,0 +1,67 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
+using VoiceCloning.Api.Contracts;
+using VoiceCloning.Api.Infrastructure;
+using VoiceCloning.Application.Billing;
+using VoiceCloning.Application.Identity;
+using VoiceCloning.Application.Speech;
+using VoiceCloning.Domain.Identity;
+
+namespace VoiceCloning.Api.Controllers;
+
+[ApiController]
+[Route("api/session")]
+public sealed class SessionController(
+    CurrentUser currentUser, AccountService accounts, UserDataEraser eraser, WalletService wallet, SpeechService speech,
+    IOptions<AdminOptions> admin) : ControllerBase
+{
+    /// <summary>Returns 204 when the visitor has no session yet, so that reading a page never creates an account.</summary>
+    [HttpGet]
+    public async Task<ActionResult<SessionResponse>> Get(CancellationToken ct) =>
+        await currentUser.FindAsync(ct) is { } user ? await ToResponseAsync(user, ct) : NoContent();
+
+    [HttpPost]
+    [EnableRateLimiting(Policies.Expensive)]
+    public async Task<SessionResponse> Start(CancellationToken ct)
+    {
+        var user = await currentUser.FindAsync(ct);
+        if (user is null)
+        {
+            user = await accounts.CreateGuestAsync(ct);
+            await currentUser.SignInAsync(user);
+        }
+
+        return await ToResponseAsync(user, ct);
+    }
+
+    [HttpPost("google")]
+    [EnableRateLimiting(Policies.Expensive)]
+    public async Task<SessionResponse> SignInWithGoogle(GoogleSignInRequest request, CancellationToken ct)
+    {
+        var user = await accounts.SignInWithGoogleAsync(request.IdToken, currentUser.Id, ct);
+        await currentUser.SignInAsync(user);
+        return await ToResponseAsync(user, ct);
+    }
+
+    [HttpDelete]
+    public async Task<NoContentResult> SignOutUser()
+    {
+        await currentUser.SignOutAsync();
+        return NoContent();
+    }
+
+    /// <summary>Deletes the account with all voices and recordings.</summary>
+    [HttpDelete("account")]
+    public async Task<NoContentResult> DeleteAccount(CancellationToken ct)
+    {
+        var user = await currentUser.GetAsync(ct);
+        await eraser.EraseAsync(user.Id, ct);
+        await currentUser.SignOutAsync();
+        return NoContent();
+    }
+
+    private async Task<SessionResponse> ToResponseAsync(User user, CancellationToken ct) => new(
+        user.IsGuest, user.Email, user.DisplayName, await wallet.GetBalanceAsync(user.Id, ct),
+        speech.MaxCharactersFor(user), admin.Value.IsAdmin(user.Email));
+}

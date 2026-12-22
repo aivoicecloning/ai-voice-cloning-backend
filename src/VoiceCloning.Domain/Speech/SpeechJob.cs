@@ -1,0 +1,96 @@
+namespace VoiceCloning.Domain.Speech;
+
+public sealed class SpeechJob
+{
+    private SpeechJob() { }
+
+    public Guid Id { get; private set; }
+    public Guid UserId { get; private set; }
+    public Guid VoiceId { get; private set; }
+
+    /// <summary>Copied from the voice so that history stays readable after the voice is deleted.</summary>
+    public string VoiceName { get; private set; } = "";
+
+    public string Text { get; private set; } = "";
+    public string Language { get; private set; } = "";
+    public bool Translate { get; private set; }
+    public string? TranslatedText { get; private set; }
+
+    /// <summary>The user agreed that the voice sample may be processed by third-party services.</summary>
+    public bool AllowExternal { get; private set; }
+
+    public int Cost { get; private set; }
+    public SpeechJobStatus Status { get; private set; }
+    public int Attempts { get; private set; }
+    public string? AudioKey { get; private set; }
+    public string? AudioContentType { get; private set; }
+    public bool UsedFallback { get; private set; }
+    public string? ErrorCode { get; private set; }
+    public DateTimeOffset CreatedAt { get; private set; }
+    public DateTimeOffset UpdatedAt { get; private set; }
+
+    public string SpokenText => TranslatedText ?? Text;
+    public bool IsFinished => Status is SpeechJobStatus.Completed or SpeechJobStatus.Failed;
+
+    public static SpeechJob Create(
+        Guid userId, Guid voiceId, string voiceName, string text, string language, bool translate, bool allowExternal,
+        int cost, DateTimeOffset now) =>
+        new()
+        {
+            Id = Guid.CreateVersion7(),
+            UserId = userId,
+            VoiceId = voiceId,
+            VoiceName = voiceName,
+            Text = text,
+            Language = language,
+            Translate = translate,
+            AllowExternal = allowExternal,
+            Cost = cost,
+            Status = SpeechJobStatus.Queued,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+
+    public void Start(DateTimeOffset now)
+    {
+        Require(SpeechJobStatus.Queued);
+        Status = SpeechJobStatus.Running;
+        Attempts++;
+        UpdatedAt = now;
+    }
+
+    public void SetTranslation(string translatedText) => TranslatedText = translatedText;
+
+    public void Complete(string audioKey, string contentType, bool usedFallback, DateTimeOffset now)
+    {
+        Require(SpeechJobStatus.Running);
+        Status = SpeechJobStatus.Completed;
+        AudioKey = audioKey;
+        AudioContentType = contentType;
+        UsedFallback = usedFallback;
+        UpdatedAt = now;
+    }
+
+    public void ReturnToQueue(DateTimeOffset now)
+    {
+        Require(SpeechJobStatus.Running);
+        Status = SpeechJobStatus.Queued;
+        UpdatedAt = now;
+    }
+
+    public void Fail(string errorCode, DateTimeOffset now)
+    {
+        Require(SpeechJobStatus.Running);
+        Status = SpeechJobStatus.Failed;
+        ErrorCode = errorCode;
+        UpdatedAt = now;
+    }
+
+    private void Require(SpeechJobStatus expected)
+    {
+        if (Status != expected)
+        {
+            throw new InvalidOperationException($"Speech job {Id} is {Status}, expected {expected}.");
+        }
+    }
+}

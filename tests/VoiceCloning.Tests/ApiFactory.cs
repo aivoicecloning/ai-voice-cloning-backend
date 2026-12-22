@@ -1,0 +1,70 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Testcontainers.PostgreSql;
+using Testcontainers.RabbitMq;
+using VoiceCloning.Application.Gateway;
+using VoiceCloning.Application.Identity;
+using VoiceCloning.Infrastructure.Messaging;
+
+namespace VoiceCloning.Tests;
+
+/// <summary>The API and the queue consumer running together against real PostgreSQL and RabbitMQ.</summary>
+public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+{
+    private readonly PostgreSqlContainer _database = new PostgreSqlBuilder("postgres:18.6-alpine3.24").Build();
+    private readonly RabbitMqContainer _broker = new RabbitMqBuilder("rabbitmq:4-alpine").Build();
+    private readonly string _files = Directory.CreateTempSubdirectory("voice-tests-").FullName;
+
+    internal FakeVoiceGateway Gateway { get; } = new();
+
+    public Task InitializeAsync() => Task.WhenAll(_database.StartAsync(), _broker.StartAsync());
+
+    async Task IAsyncLifetime.DisposeAsync()
+    {
+        await base.DisposeAsync();
+        await Task.WhenAll(_database.DisposeAsync().AsTask(), _broker.DisposeAsync().AsTask());
+        Directory.Delete(_files, recursive: true);
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Testing");
+        builder.UseSetting("ConnectionStrings:Database", _database.GetConnectionString());
+        builder.UseSetting("RabbitMq:Uri", _broker.GetConnectionString());
+        builder.UseSetting("Storage:Root", Path.Combine(_files, "files"));
+        builder.UseSetting("DataProtection:KeysDirectory", Path.Combine(_files, "keys"));
+        builder.UseSetting("Billing:TestPaymentsEnabled", "true");
+        builder.UseSetting("Speech:MaxAttempts", "1");
+        builder.UseSetting("Admin:Emails:0", "admin@example.com");
+        builder.UseSetting("RateLimits:ExpensivePerMinute", "10000");
+        builder.ConfigureTestServices(services => services
+            .AddSingleton<IVoiceGateway>(Gateway)
+            .AddSingleton<IGoogleTokenVerifier, FakeGoogleTokenVerifier>()
+            .AddHostedService<SpeechJobConsumer>());
+    }
+}
+
+internal sealed class FakeVoiceGateway : IVoiceGateway
+{
+    public const string FailingText = "this text fails";
+
+    public Task<GatewayCapabilities> GetCapabilitiesAsync(CancellationToken ct) =>
+        Task.FromResult(new GatewayCapabilities(["en", "ru"]));
+
+    public Task<string> TranslateAsync(string text, string targetLanguage, CancellationToken ct) =>
+        Task.FromResult($"{targetLanguage}:{text}");
+
+    public Task<SynthesizedSpeech> SynthesizeAsync(SynthesisRequest request, CancellationToken ct) =>
+        request.Text == FailingText
+            ? throw new VoiceGatewayException("generation_failed", isTransient: true, "Boom")
+            : Task.FromResult(new SynthesizedSpeech("audio"u8.ToArray(), "audio/mpeg", UsedFallback: true));
+}
+
+/// <summary>Treats the token itself as the Google account name.</summary>
+internal sealed class FakeGoogleTokenVerifier : IGoogleTokenVerifier
+{
+    public Task<GoogleIdentity?> VerifyAsync(string idToken, CancellationToken ct) =>
+        Task.FromResult(idToken == "invalid" ? null : new GoogleIdentity(idToken, $"{idToken}@example.com", idToken));
+}

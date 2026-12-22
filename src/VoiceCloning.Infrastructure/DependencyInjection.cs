@@ -1,0 +1,76 @@
+using System.Net.Http.Headers;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using VoiceCloning.Application.Analytics;
+using VoiceCloning.Application.Billing;
+using VoiceCloning.Application.Common;
+using VoiceCloning.Application.Gateway;
+using VoiceCloning.Application.Identity;
+using VoiceCloning.Application.Speech;
+using VoiceCloning.Application.Voices;
+using VoiceCloning.Infrastructure.Audio;
+using VoiceCloning.Infrastructure.Gateway;
+using VoiceCloning.Infrastructure.Identity;
+using VoiceCloning.Infrastructure.Messaging;
+using VoiceCloning.Infrastructure.Payments;
+using VoiceCloning.Infrastructure.Persistence;
+using VoiceCloning.Infrastructure.Persistence.Repositories;
+using VoiceCloning.Infrastructure.Presets;
+using VoiceCloning.Infrastructure.Storage;
+
+namespace VoiceCloning.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        services
+            .Configure<VoiceOptions>(configuration.GetSection(VoiceOptions.Section))
+            .Configure<SpeechOptions>(configuration.GetSection(SpeechOptions.Section))
+            .Configure<BillingOptions>(configuration.GetSection(BillingOptions.Section))
+            .Configure<RetentionOptions>(configuration.GetSection(RetentionOptions.Section))
+            .Configure<StorageOptions>(configuration.GetSection(StorageOptions.Section))
+            .Configure<RabbitMqOptions>(configuration.GetSection(RabbitMqOptions.Section))
+            .Configure<GoogleOptions>(configuration.GetSection(GoogleOptions.Section))
+            .Configure<PresetOptions>(configuration.GetSection(PresetOptions.Section));
+
+        return services
+            .AddPersistence(configuration)
+            .AddVoiceGateway(configuration)
+            .AddSingleton<IFileStorage, LocalFileStorage>()
+            .AddSingleton<IAudioNormalizer, FfmpegAudioNormalizer>()
+            .AddSingleton<ISpeechQueue, RabbitMqSpeechQueue>()
+            .AddSingleton<IGoogleTokenVerifier, GoogleTokenVerifier>()
+            .AddSingleton<IPaymentProvider, TestPaymentProvider>();
+    }
+
+    private static IServiceCollection AddPersistence(this IServiceCollection services, IConfiguration configuration) =>
+        services
+            .AddDbContext<AppDbContext>(db => db.UseNpgsql(configuration.GetConnectionString("Database")))
+            .AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<AppDbContext>())
+            .AddScoped<IUserRepository, UserRepository>()
+            .AddScoped<IVoiceRepository, VoiceRepository>()
+            .AddScoped<ISpeechJobRepository, SpeechJobRepository>()
+            .AddScoped<IWalletRepository, WalletRepository>()
+            .AddScoped<IPaymentOrderRepository, PaymentOrderRepository>()
+            .AddScoped<IAnalyticsRepository, AnalyticsRepository>()
+            .AddScoped<PresetVoiceSeeder>();
+
+    private static IServiceCollection AddVoiceGateway(this IServiceCollection services, IConfiguration configuration)
+    {
+        var options = configuration.GetSection(VoiceGatewayOptions.Section).Get<VoiceGatewayOptions>() ?? new();
+        if (options.BaseUrl is null)
+        {
+            return services.AddSingleton<IVoiceGateway, StubVoiceGateway>();
+        }
+
+        services.AddHttpClient(HttpVoiceGateway.ClientName, client =>
+        {
+            client.BaseAddress = options.BaseUrl;
+            client.Timeout = options.Timeout;
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", options.ApiKey);
+        });
+        return services.AddSingleton<IVoiceGateway, HttpVoiceGateway>();
+    }
+}

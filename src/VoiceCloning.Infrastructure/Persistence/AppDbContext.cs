@@ -1,0 +1,40 @@
+using Microsoft.EntityFrameworkCore;
+using VoiceCloning.Application.Common;
+using VoiceCloning.Application.Speech;
+using VoiceCloning.Domain.Analytics;
+using VoiceCloning.Domain.Billing;
+using VoiceCloning.Domain.Identity;
+using VoiceCloning.Domain.Speech;
+using VoiceCloning.Domain.Voices;
+
+namespace VoiceCloning.Infrastructure.Persistence;
+
+/// <summary>
+/// Every module owns a database schema, and there are no foreign keys between schemas. A module can therefore move to
+/// its own service together with its tables.
+/// </summary>
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options), IUnitOfWork
+{
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Voice> Voices => Set<Voice>();
+    public DbSet<SpeechJob> SpeechJobs => Set<SpeechJob>();
+    public DbSet<Wallet> Wallets => Set<Wallet>();
+    public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
+    public DbSet<PaymentOrder> PaymentOrders => Set<PaymentOrder>();
+    public DbSet<AnalyticsEvent> AnalyticsEvents => Set<AnalyticsEvent>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+
+    async Task IUnitOfWork.SaveChangesAsync(CancellationToken ct)
+    {
+        try
+        {
+            await SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            throw new ConcurrentUpdateException(exception);
+        }
+    }
+}

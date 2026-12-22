@@ -1,0 +1,38 @@
+using Microsoft.EntityFrameworkCore;
+using VoiceCloning.Application.Common;
+using VoiceCloning.Application.Speech;
+using VoiceCloning.Domain.Speech;
+
+namespace VoiceCloning.Infrastructure.Persistence.Repositories;
+
+internal sealed class SpeechJobRepository(AppDbContext db) : ISpeechJobRepository
+{
+    public Task<SpeechJob?> FindAsync(Guid id, CancellationToken ct) =>
+        db.SpeechJobs.FirstOrDefaultAsync(j => j.Id == id, ct);
+
+    public async Task<Page<SpeechJob>> ListAsync(Guid userId, int skip, int take, CancellationToken ct)
+    {
+        var owned = db.SpeechJobs.AsNoTracking().Where(j => j.UserId == userId);
+        var items = await owned.OrderByDescending(j => j.CreatedAt).Skip(skip).Take(take).ToListAsync(ct);
+        return new Page<SpeechJob>(items, await owned.CountAsync(ct));
+    }
+
+    public async Task<IReadOnlyList<SpeechJob>> ListAllAsync(Guid userId, CancellationToken ct) =>
+        await db.SpeechJobs.Where(j => j.UserId == userId).ToListAsync(ct);
+
+    public Task<int> CountActiveAsync(Guid userId, CancellationToken ct) =>
+        db.SpeechJobs.CountAsync(
+            j => j.UserId == userId && (j.Status == SpeechJobStatus.Queued || j.Status == SpeechJobStatus.Running), ct);
+
+    public async Task<IReadOnlyList<SpeechJob>> ListStaleAsync(
+        SpeechJobStatus status, DateTimeOffset updatedBefore, int limit, CancellationToken ct) =>
+        await db.SpeechJobs
+            .Where(j => j.Status == status && j.UpdatedAt < updatedBefore)
+            .OrderBy(j => j.UpdatedAt)
+            .Take(limit)
+            .ToListAsync(ct);
+
+    public void Add(SpeechJob job) => db.SpeechJobs.Add(job);
+
+    public void Remove(SpeechJob job) => db.SpeechJobs.Remove(job);
+}

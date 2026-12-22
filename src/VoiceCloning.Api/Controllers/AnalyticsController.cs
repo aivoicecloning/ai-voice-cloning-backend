@@ -1,0 +1,26 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using VoiceCloning.Api.Contracts;
+using VoiceCloning.Api.Infrastructure;
+using VoiceCloning.Application.Analytics;
+
+namespace VoiceCloning.Api.Controllers;
+
+[ApiController]
+[Route("api/analytics")]
+public sealed class AnalyticsController(AnalyticsService analytics) : ControllerBase
+{
+    [HttpPost("events")]
+    [EnableRateLimiting(Policies.Analytics)]
+    public async Task<NoContentResult> Track(TrackEventRequest request, CancellationToken ct)
+    {
+        await analytics.TrackAsync(
+            new TrackEventCommand(request.Name, request.Path, request.Locale, request.Referrer, request.VisitorId), ct);
+        return NoContent();
+    }
+
+    [HttpGet("summary")]
+    [Authorize(Policies.Admin)]
+    public Task<AnalyticsSummary> Summary(CancellationToken ct, int days = 30) => analytics.SummarizeAsync(days, ct);
+}

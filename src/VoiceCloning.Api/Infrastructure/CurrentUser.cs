@@ -1,0 +1,38 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using VoiceCloning.Application.Common;
+using VoiceCloning.Application.Identity;
+using VoiceCloning.Domain.Identity;
+
+namespace VoiceCloning.Api.Infrastructure;
+
+/// <summary>The person behind the request, taken from the session cookie.</summary>
+public sealed class CurrentUser(IHttpContextAccessor accessor, AccountService accounts)
+{
+    private HttpContext Context => accessor.HttpContext ?? throw new InvalidOperationException("No HTTP request.");
+
+    public Guid? Id =>
+        Guid.TryParse(Context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+
+    public async Task<User?> FindAsync(CancellationToken ct) =>
+        Id is { } id ? await accounts.FindAsync(id, ct) : null;
+
+    /// <summary>A valid cookie can outlive its account, for example after guest data has expired.</summary>
+    public async Task<User> GetAsync(CancellationToken ct) =>
+        await FindAsync(ct) ?? throw new AppException(ErrorKind.Unauthorized, "session_required", "Start a session.");
+
+    public Task SignInAsync(User user)
+    {
+        List<Claim> claims = [new(ClaimTypes.NameIdentifier, user.Id.ToString())];
+        if (user.Email is { } email)
+        {
+            claims.Add(new Claim(ClaimTypes.Email, email));
+        }
+
+        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+        return Context.SignInAsync(new ClaimsPrincipal(identity), new AuthenticationProperties { IsPersistent = true });
+    }
+
+    public Task SignOutAsync() => Context.SignOutAsync();
+}

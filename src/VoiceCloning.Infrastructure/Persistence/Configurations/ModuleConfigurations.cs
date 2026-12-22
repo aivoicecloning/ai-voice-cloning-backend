@@ -1,0 +1,98 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using VoiceCloning.Domain.Analytics;
+using VoiceCloning.Domain.Billing;
+using VoiceCloning.Domain.Identity;
+using VoiceCloning.Domain.Speech;
+using VoiceCloning.Domain.Voices;
+
+namespace VoiceCloning.Infrastructure.Persistence.Configurations;
+
+internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
+{
+    public void Configure(EntityTypeBuilder<User> builder)
+    {
+        builder.ToTable("users", "identity");
+        builder.Property(u => u.GoogleSubject).HasMaxLength(255);
+        builder.Property(u => u.Email).HasMaxLength(320);
+        builder.Property(u => u.DisplayName).HasMaxLength(200);
+        builder.HasIndex(u => u.GoogleSubject).IsUnique();
+        builder.HasIndex(u => u.CreatedAt).HasFilter("\"GoogleSubject\" IS NULL");
+    }
+}
+
+internal sealed class VoiceConfiguration : IEntityTypeConfiguration<Voice>
+{
+    public void Configure(EntityTypeBuilder<Voice> builder)
+    {
+        builder.ToTable("voices", "voices");
+        builder.Property(v => v.Name).HasMaxLength(60);
+        builder.Property(v => v.Language).HasMaxLength(10);
+        builder.Property(v => v.SampleKey).HasMaxLength(200);
+        builder.Property(v => v.Transcript).HasMaxLength(1000);
+        builder.HasIndex(v => v.OwnerId);
+    }
+}
+
+internal sealed class SpeechJobConfiguration : IEntityTypeConfiguration<SpeechJob>
+{
+    public void Configure(EntityTypeBuilder<SpeechJob> builder)
+    {
+        builder.ToTable("jobs", "speech");
+        builder.Property(j => j.VoiceName).HasMaxLength(60);
+        builder.Property(j => j.Language).HasMaxLength(10);
+        builder.Property(j => j.Status).HasConversion<string>().HasMaxLength(20);
+        builder.Property(j => j.AudioKey).HasMaxLength(200);
+        builder.Property(j => j.AudioContentType).HasMaxLength(50);
+        builder.Property(j => j.ErrorCode).HasMaxLength(50);
+        builder.Property<uint>("Version").IsRowVersion();
+        builder.HasIndex(j => new { j.UserId, j.CreatedAt });
+        builder.HasIndex(j => new { j.Status, j.UpdatedAt });
+    }
+}
+
+internal sealed class WalletConfiguration : IEntityTypeConfiguration<Wallet>
+{
+    public void Configure(EntityTypeBuilder<Wallet> builder)
+    {
+        builder.ToTable("wallets", "billing");
+        builder.HasKey(w => w.UserId);
+    }
+}
+
+internal sealed class LedgerEntryConfiguration : IEntityTypeConfiguration<LedgerEntry>
+{
+    public void Configure(EntityTypeBuilder<LedgerEntry> builder)
+    {
+        builder.ToTable("ledger", "billing");
+        builder.Property(e => e.Type).HasConversion<string>().HasMaxLength(20);
+        builder.HasIndex(e => new { e.Type, e.ReferenceId }).IsUnique();
+        builder.HasIndex(e => e.UserId);
+    }
+}
+
+internal sealed class PaymentOrderConfiguration : IEntityTypeConfiguration<PaymentOrder>
+{
+    public void Configure(EntityTypeBuilder<PaymentOrder> builder)
+    {
+        builder.ToTable("orders", "billing");
+        builder.Property(o => o.PackageId).HasMaxLength(50);
+        builder.Property(o => o.Price).HasPrecision(12, 2);
+        builder.Property(o => o.Currency).HasMaxLength(3);
+        builder.Property(o => o.Status).HasConversion<string>().HasMaxLength(20);
+        builder.HasIndex(o => o.UserId);
+    }
+}
+
+internal sealed class AnalyticsEventConfiguration : IEntityTypeConfiguration<AnalyticsEvent>
+{
+    public void Configure(EntityTypeBuilder<AnalyticsEvent> builder)
+    {
+        builder.ToTable("events", "analytics");
+        builder.Property(e => e.Name).HasMaxLength(40);
+        builder.Property(e => e.Path).HasMaxLength(200);
+        builder.Property(e => e.Locale).HasMaxLength(10);
+        builder.Property(e => e.ReferrerHost).HasMaxLength(200);
+        builder.HasIndex(e => e.CreatedAt);
+    }
+}
