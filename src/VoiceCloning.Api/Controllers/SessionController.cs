@@ -63,5 +63,5 @@ public sealed class SessionController(
 
     private async Task<SessionResponse> ToResponseAsync(User user, CancellationToken ct) => new(
         user.IsGuest, user.Email, user.DisplayName, await wallet.GetBalanceAsync(user.Id, ct),
-        speech.MaxCharactersFor(user), admin.Value.IsAdmin(user.Email));
+        speech.MaxCharacters, admin.Value.IsAdmin(user.Email));
 }

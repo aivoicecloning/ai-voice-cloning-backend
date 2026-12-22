@@ -15,9 +15,9 @@ public sealed class SpeechController(SpeechService speech, CurrentUser currentUs
     [EnableRateLimiting(Policies.Expensive)]
     public async Task<AcceptedAtActionResult> Create(CreateSpeechRequest request, CancellationToken ct)
     {
-        var user = await currentUser.GetAsync(ct);
+        var user = await currentUser.GetSignedInAsync(ct);
         var job = await speech.CreateAsync(
-            user, new CreateSpeechCommand(request.VoiceId, request.Text, request.Language, request.AllowExternal), ct);
+            user.Id, new CreateSpeechCommand(request.VoiceId, request.Text, request.Language, request.AllowExternal), ct);
         return AcceptedAtAction(nameof(Get), new { id = job.Id }, SpeechResponse.From(job));
     }
 

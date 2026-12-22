@@ -16,12 +16,7 @@ public sealed class BillingController(OrderService orders, CurrentUser currentUs
     [HttpPost("orders")]
     public async Task<CheckoutResponse> CreateOrder(CreateOrderRequest request, CancellationToken ct)
     {
-        var user = await currentUser.GetAsync(ct);
-        if (user.IsGuest)
-        {
-            throw new AppException(ErrorKind.Unauthorized, "sign_in_required", "Sign in to buy tokens.");
-        }
-
+        var user = await currentUser.GetSignedInAsync(ct);
         if (!Url.IsLocalUrl(request.ReturnPath))
         {
             throw AppException.Validation("return_path_invalid", "The return path must be on this site.");

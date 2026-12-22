@@ -9,7 +9,6 @@ namespace VoiceCloning.Tests;
 
 public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
-    private const int GuestBonus = 500;
     private const int SignUpBonus = 3000;
 
     [Fact]
@@ -21,10 +20,10 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Guest_clones_a_voice_and_gets_translated_speech()
+    public async Task Signed_in_user_clones_a_voice_and_gets_translated_speech()
     {
         var client = new ApiClient(factory);
-        await client.StartSessionAsync();
+        await client.SignInAsync();
         var voiceId = await client.CreateVoiceAsync();
 
         var created = await ApiClient.ReadAsync(await client.CreateSpeechAsync(voiceId, "Hello", "ru"));
@@ -34,14 +33,14 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal("ru:Hello", job["translatedText"]!.GetValue<string>());
         Assert.True(job["usedFallback"]!.GetValue<bool>());
         Assert.Equal("audio", await client.Http.GetStringAsync($"api/speech/{job["id"]}/audio"));
-        Assert.Equal(GuestBonus - "Hello".Length, await client.GetBalanceAsync());
+        Assert.Equal(SignUpBonus - "Hello".Length, await client.GetBalanceAsync());
     }
 
     [Fact]
     public async Task Failed_speech_returns_the_tokens()
     {
         var client = new ApiClient(factory);
-        await client.StartSessionAsync();
+        await client.SignInAsync();
         var voiceId = await client.CreateVoiceAsync();
 
         var created = await ApiClient.ReadAsync(
@@ -50,14 +49,14 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         Assert.Equal("failed", job["status"]!.GetValue<string>());
         Assert.Equal("generation_failed", job["errorCode"]!.GetValue<string>());
-        Assert.Equal(GuestBonus, await client.GetBalanceAsync());
+        Assert.Equal(SignUpBonus, await client.GetBalanceAsync());
     }
 
     [Fact]
     public async Task Repeated_delivery_of_a_finished_job_changes_nothing()
     {
         var client = new ApiClient(factory);
-        await client.StartSessionAsync();
+        await client.SignInAsync();
         var created = await ApiClient.ReadAsync(
             await client.CreateSpeechAsync(await client.CreateVoiceAsync(), "Hello"));
         var id = created["id"]!.GetValue<string>();
@@ -66,16 +65,16 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await using var scope = factory.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<SpeechJobProcessor>().ProcessAsync(Guid.Parse(id), default);
 
-        Assert.Equal(GuestBonus - "Hello".Length, await client.GetBalanceAsync());
+        Assert.Equal(SignUpBonus - "Hello".Length, await client.GetBalanceAsync());
     }
 
     [Fact]
     public async Task Parallel_requests_cannot_overspend()
     {
         var client = new ApiClient(factory);
-        await client.StartSessionAsync();
+        await client.SignInAsync();
         var voiceId = await client.CreateVoiceAsync();
-        var text = new string('a', 300);
+        var text = new string('a', 2000);
 
         var responses = await Task.WhenAll(
             client.CreateSpeechAsync(voiceId, text), client.CreateSpeechAsync(voiceId, text));
@@ -83,21 +82,21 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Single(responses, r => r.StatusCode == HttpStatusCode.Accepted);
         await ApiClient.AssertErrorAsync(
             responses.Single(r => r.StatusCode != HttpStatusCode.Accepted), 402, "insufficient_tokens");
-        Assert.Equal(GuestBonus - text.Length, await client.GetBalanceAsync());
+        Assert.Equal(SignUpBonus - text.Length, await client.GetBalanceAsync());
     }
 
     [Fact]
     public async Task Other_visitors_cannot_reach_a_voice_or_a_recording()
     {
         var owner = new ApiClient(factory);
-        await owner.StartSessionAsync();
+        await owner.SignInAsync();
         var voiceId = await owner.CreateVoiceAsync();
         var created = await ApiClient.ReadAsync(await owner.CreateSpeechAsync(voiceId, "Secret"));
         var jobId = created["id"]!.GetValue<string>();
         await owner.WaitUntilFinishedAsync(jobId);
 
         var stranger = new ApiClient(factory);
-        await stranger.StartSessionAsync();
+        await stranger.SignInAsync();
 
         await ApiClient.AssertErrorAsync(await stranger.Http.GetAsync($"api/voices/{voiceId}/sample"), 404, "not_found");
         await ApiClient.AssertErrorAsync(await stranger.Http.DeleteAsync($"api/voices/{voiceId}"), 404, "not_found");
@@ -121,26 +120,61 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Signing_in_keeps_guest_data_and_restores_the_account_elsewhere()
+    public async Task Speech_requires_signing_in()
+    {
+        var client = new ApiClient(factory);
+        await ApiClient.AssertErrorAsync(
+            await client.CreateSpeechAsync(Guid.NewGuid().ToString(), "Hello"), 401, "sign_in_required");
+
+        var guest = await client.StartSessionAsync();
+        Assert.Equal(0, guest["balance"]!.GetValue<int>());
+        var voiceId = await client.CreateVoiceAsync();
+        await ApiClient.AssertErrorAsync(await client.CreateSpeechAsync(voiceId, "Hello"), 401, "sign_in_required");
+
+        await client.SignInAsync();
+        Assert.Equal(HttpStatusCode.Accepted, (await client.CreateSpeechAsync(voiceId, "Hello")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Voices_saved_before_signing_in_join_the_account()
     {
         var client = new ApiClient(factory);
         await client.StartSessionAsync();
-        var voiceId = await client.CreateVoiceAsync();
-
+        var firstVoiceId = await client.CreateVoiceAsync();
         var session = await client.SignInAsync("maria");
         Assert.False(session["isGuest"]!.GetValue<bool>());
-        Assert.Equal(GuestBonus + SignUpBonus, session["balance"]!.GetValue<int>());
+        Assert.Equal(SignUpBonus, session["balance"]!.GetValue<int>());
 
         var otherDevice = new ApiClient(factory);
         await otherDevice.StartSessionAsync();
+        var secondVoiceId = await otherDevice.CreateVoiceAsync();
         var restored = await otherDevice.SignInAsync("maria");
-        Assert.Equal(GuestBonus + SignUpBonus, restored["balance"]!.GetValue<int>());
-        Assert.Contains(voiceId, await otherDevice.Http.GetStringAsync("api/voices"));
 
-        await ApiClient.AssertErrorAsync(
-            await client.Http.PostAsJsonAsync("api/session/google", new { idToken = "invalid" }), 401,
-            "google_token_invalid");
+        Assert.Equal(SignUpBonus, restored["balance"]!.GetValue<int>());
+        var voices = await otherDevice.Http.GetStringAsync("api/voices");
+        Assert.Contains(firstVoiceId, voices);
+        Assert.Contains(secondVoiceId, voices);
+        Assert.Equal(
+            HttpStatusCode.Accepted, (await otherDevice.CreateSpeechAsync(secondVoiceId, "Hello")).StatusCode);
     }
+
+    [Fact]
+    public async Task Signing_in_to_another_account_moves_nothing()
+    {
+        var client = new ApiClient(factory);
+        await client.SignInAsync();
+        var voiceId = await client.CreateVoiceAsync();
+
+        await client.SignInAsync("maria");
+
+        Assert.DoesNotContain(voiceId, await client.Http.GetStringAsync("api/voices"));
+    }
+
+    [Fact]
+    public async Task Invalid_google_token_is_rejected() =>
+        await ApiClient.AssertErrorAsync(
+            await new ApiClient(factory).Http.PostAsJsonAsync("api/session/google", new { idToken = "invalid" }), 401,
+            "google_token_invalid");
 
     [Fact]
     public async Task Paid_order_is_credited_once_and_only_to_its_owner()
@@ -160,7 +194,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await client.Http.PostAsync(confirmation, null);
         await client.Http.PostAsync(confirmation, null);
 
-        Assert.Equal(GuestBonus + SignUpBonus + 50_000, await client.GetBalanceAsync());
+        Assert.Equal(SignUpBonus + 50_000, await client.GetBalanceAsync());
     }
 
     [Fact]

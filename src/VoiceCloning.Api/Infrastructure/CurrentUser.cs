@@ -22,6 +22,12 @@ public sealed class CurrentUser(IHttpContextAccessor accessor, AccountService ac
     public async Task<User> GetAsync(CancellationToken ct) =>
         await FindAsync(ct) ?? throw new AppException(ErrorKind.Unauthorized, "session_required", "Start a session.");
 
+    /// <summary>For everything that spends or buys tokens.</summary>
+    public async Task<User> GetSignedInAsync(CancellationToken ct) =>
+        await FindAsync(ct) is { IsGuest: false } user
+            ? user
+            : throw new AppException(ErrorKind.Unauthorized, "sign_in_required", "Sign in first.");
+
     public Task SignInAsync(User user)
     {
         List<Claim> claims = [new(ClaimTypes.NameIdentifier, user.Id.ToString())];

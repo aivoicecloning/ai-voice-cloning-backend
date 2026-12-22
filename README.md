@@ -49,7 +49,7 @@ Set through environment variables, `__` separates the levels.
 | `ConnectionStrings__Database` | PostgreSQL |
 | `RabbitMq__Uri` | RabbitMQ |
 | `VoiceGateway__BaseUrl`, `VoiceGateway__ApiKey` | Speech service; the stub is used when empty |
-| `Google__ClientId` | Google sign-in; disabled when empty |
+| `Google__ClientId` | Google sign-in, required to generate speech; disabled when empty |
 | `Admin__Emails__0` | Who can see the analytics summary |
 | `Billing__TestPaymentsEnabled` | Orders are confirmed without money. Never enable in production |
 | `Storage__Root` | Folder shared by the API and the worker |

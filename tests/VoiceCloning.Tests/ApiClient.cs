@@ -12,8 +12,9 @@ internal sealed class ApiClient(ApiFactory factory)
 
     public async Task<JsonNode> StartSessionAsync() => await ReadAsync(await Http.PostAsync("api/session", null));
 
-    public async Task<JsonNode> SignInAsync(string account) =>
-        await ReadAsync(await Http.PostAsJsonAsync("api/session/google", new { idToken = account }));
+    /// <summary>Without a name it is a person who has never been here.</summary>
+    public async Task<JsonNode> SignInAsync(string? account = null) => await ReadAsync(
+        await Http.PostAsJsonAsync("api/session/google", new { idToken = account ?? Guid.NewGuid().ToString() }));
 
     public async Task<int> GetBalanceAsync() =>
         (await ReadAsync(await Http.GetAsync("api/session")))["balance"]!.GetValue<int>();

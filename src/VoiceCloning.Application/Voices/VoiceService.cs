@@ -66,6 +66,16 @@ public sealed class VoiceService(
         await DeleteAsync(voice, ct);
     }
 
+    public async Task TransferAllAsync(Guid fromUserId, Guid toUserId, CancellationToken ct)
+    {
+        foreach (var voice in await voices.ListOwnedAsync(fromUserId, ct))
+        {
+            voice.TransferTo(toUserId);
+        }
+
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
     public async Task DeleteAllAsync(Guid userId, CancellationToken ct)
     {
         foreach (var voice in await voices.ListOwnedAsync(userId, ct))

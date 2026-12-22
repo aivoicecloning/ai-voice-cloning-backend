@@ -20,6 +20,8 @@ public sealed class Voice
 
     public bool IsAvailableTo(Guid userId) => IsPreset || OwnerId == userId;
 
+    public void TransferTo(Guid ownerId) => OwnerId = ownerId;
+
     public static Voice CreateOwned(
         Guid id, Guid ownerId, string name, string language, string sampleKey, string? transcript, DateTimeOffset now) =>
         new()

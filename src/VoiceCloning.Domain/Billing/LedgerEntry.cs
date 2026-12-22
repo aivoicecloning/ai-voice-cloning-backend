@@ -2,6 +2,7 @@ namespace VoiceCloning.Domain.Billing;
 
 public enum LedgerEntryType
 {
+    /// <summary>No longer granted, but older accounts have such entries.</summary>
     GuestBonus,
     SignUpBonus,
     Purchase,

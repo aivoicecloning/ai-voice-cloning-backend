@@ -16,7 +16,7 @@ internal static class Policies
 {
     public const string Admin = "admin";
 
-    /// <summary>Limits what costs us tokens or processor time: new guests, uploads and new recordings.</summary>
+    /// <summary>Limits what costs us money, disk space or processor time: new guests, uploads and new recordings.</summary>
     public const string Expensive = "expensive";
     public const string Analytics = "analytics";
 }

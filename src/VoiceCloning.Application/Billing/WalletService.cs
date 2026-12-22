@@ -8,16 +8,8 @@ public sealed class WalletService(IWalletRepository wallets, IOptions<BillingOpt
 {
     public Task<int> GetBalanceAsync(Guid userId, CancellationToken ct) => wallets.GetBalanceAsync(userId, ct);
 
-    public Task GrantBonusAsync(Guid userId, LedgerEntryType bonus, CancellationToken ct)
-    {
-        var amount = bonus switch
-        {
-            LedgerEntryType.GuestBonus => options.Value.GuestBonus,
-            LedgerEntryType.SignUpBonus => options.Value.SignUpBonus,
-            _ => throw new ArgumentOutOfRangeException(nameof(bonus), bonus, "Not a bonus."),
-        };
-        return ApplyAsync(userId, bonus, userId, amount, ct);
-    }
+    public Task GrantSignUpBonusAsync(Guid userId, CancellationToken ct) =>
+        ApplyAsync(userId, LedgerEntryType.SignUpBonus, userId, options.Value.SignUpBonus, ct);
 
     public Task CreditPurchaseAsync(PaymentOrder order, CancellationToken ct) =>
         ApplyAsync(order.UserId, LedgerEntryType.Purchase, order.Id, order.Tokens, ct);

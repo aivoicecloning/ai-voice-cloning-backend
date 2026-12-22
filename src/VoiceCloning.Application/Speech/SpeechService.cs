@@ -4,7 +4,6 @@ using VoiceCloning.Application.Billing;
 using VoiceCloning.Application.Common;
 using VoiceCloning.Application.Gateway;
 using VoiceCloning.Application.Voices;
-using VoiceCloning.Domain.Identity;
 using VoiceCloning.Domain.Speech;
 
 namespace VoiceCloning.Application.Speech;
@@ -19,20 +18,19 @@ public sealed class SpeechService(
 {
     private const int MaxPageSize = 50;
 
-    public int MaxCharactersFor(User? user) =>
-        user is null or { IsGuest: true } ? options.Value.GuestMaxCharacters : options.Value.MaxCharacters;
+    public int MaxCharacters => options.Value.MaxCharacters;
 
-    public async Task<SpeechJob> CreateAsync(User user, CreateSpeechCommand command, CancellationToken ct)
+    public async Task<SpeechJob> CreateAsync(Guid userId, CreateSpeechCommand command, CancellationToken ct)
     {
         var text = command.Text.Trim();
-        await ValidateAsync(user, text, command.Language, ct);
+        await ValidateAsync(userId, text, command.Language, ct);
 
-        var voice = await voices.GetAvailableAsync(command.VoiceId, user.Id, ct);
+        var voice = await voices.GetAvailableAsync(command.VoiceId, userId, ct);
         var job = SpeechJob.Create(
-            user.Id, voice.Id, voice.Name, text, command.Language ?? voice.Language,
+            userId, voice.Id, voice.Name, text, command.Language ?? voice.Language,
             translate: command.Language is not null, command.AllowExternal, cost: text.Length, clock.GetUtcNow());
 
-        if (!await wallet.TryChargeAsync(user.Id, job.Id, job.Cost, ct))
+        if (!await wallet.TryChargeAsync(userId, job.Id, job.Cost, ct))
         {
             throw new AppException(ErrorKind.PaymentRequired, "insufficient_tokens", "Not enough tokens.");
         }
@@ -90,17 +88,17 @@ public sealed class SpeechService(
         await unitOfWork.SaveChangesAsync(ct);
     }
 
-    private async Task ValidateAsync(User user, string text, string? language, CancellationToken ct)
+    private async Task ValidateAsync(Guid userId, string text, string? language, CancellationToken ct)
     {
         if (text.Length == 0)
         {
             throw AppException.Validation("text_empty", "Enter some text.");
         }
 
-        if (text.Length > MaxCharactersFor(user))
+        if (text.Length > MaxCharacters)
         {
             throw AppException.Validation(
-                "text_too_long", $"The text must have at most {MaxCharactersFor(user)} characters.");
+                "text_too_long", $"The text must have at most {MaxCharacters} characters.");
         }
 
         if (language is not null && !(await languages.GetAsync(ct)).Contains(language))
@@ -108,7 +106,7 @@ public sealed class SpeechService(
             throw AppException.Validation("language_unsupported", "This language is not supported.");
         }
 
-        if (await jobs.CountActiveAsync(user.Id, ct) >= options.Value.MaxActiveJobs)
+        if (await jobs.CountActiveAsync(userId, ct) >= options.Value.MaxActiveJobs)
         {
             throw new AppException(ErrorKind.Conflict, "too_many_active_jobs", "Wait for the current recordings.");
         }

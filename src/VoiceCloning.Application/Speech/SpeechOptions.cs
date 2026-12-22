@@ -4,7 +4,6 @@ public sealed class SpeechOptions
 {
     public const string Section = "Speech";
 
-    public int GuestMaxCharacters { get; init; } = 300;
     public int MaxCharacters { get; init; } = 5000;
     public int MaxActiveJobs { get; init; } = 3;
     public int MaxAttempts { get; init; } = 3;
