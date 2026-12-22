@@ -159,5 +159,250 @@
     "language": "th",
     "file": "e24b885d-a04c-5a95-9e42-b4b464ccde43.wav",
     "transcript": "เย็นวันนั้นถนนยาวและเงียบ เขาเดินช้าๆ ฟังเสียงลม และคิดถึงจดหมายที่อยู่ในกระเป๋า"
+  },
+  {
+    "id": "d4a5c608-6f8c-53a5-b564-9c6f68aed787",
+    "name": "Elsa",
+    "language": "sv",
+    "file": "d4a5c608-6f8c-53a5-b564-9c6f68aed787.wav",
+    "transcript": "God morgon! I dag ska jag berätta en liten historia. Den börjar i en stad vid havet, där alla känner varandra."
+  },
+  {
+    "id": "d43f843c-9b4e-506a-b09b-83cd1885436b",
+    "name": "Mikkel",
+    "language": "da",
+    "file": "d43f843c-9b4e-506a-b09b-83cd1885436b.wav",
+    "transcript": "Vejen var lang og stille den aften. Han gik langsomt, lyttede til vinden og tænkte på brevet i lommen."
+  },
+  {
+    "id": "6810599c-70b0-59a5-b41f-fd7b123bde57",
+    "name": "Ingrid",
+    "language": "no",
+    "file": "6810599c-70b0-59a5-b41f-fd7b123bde57.wav",
+    "transcript": "God morgen! I dag skal jeg fortelle en liten historie. Den begynner i en by ved havet, der alle kjenner hverandre."
+  },
+  {
+    "id": "88093c5e-0160-51c8-ade3-50f1cf7f8263",
+    "name": "Mikko",
+    "language": "fi",
+    "file": "88093c5e-0160-51c8-ade3-50f1cf7f8263.wav",
+    "transcript": "Tie oli sinä iltana pitkä ja hiljainen. Hän käveli hitaasti, kuunteli tuulta ja ajatteli kirjettä, joka oli hänen taskussaan."
+  },
+  {
+    "id": "3d7e9036-e6be-5d84-a389-112b715605f4",
+    "name": "Ελένη",
+    "language": "el",
+    "file": "3d7e9036-e6be-5d84-a389-112b715605f4.wav",
+    "transcript": "Καλημέρα! Σήμερα θα σας πω μια μικρή ιστορία. Αρχίζει σε μια πόλη δίπλα στη θάλασσα, όπου όλοι γνωρίζονται."
+  },
+  {
+    "id": "ef31790a-570d-5420-bebb-65a815aeca1a",
+    "name": "יונתן",
+    "language": "he",
+    "file": "ef31790a-570d-5420-bebb-65a815aeca1a.wav",
+    "transcript": "הדרך הייתה ארוכה ושקטה באותו ערב. הוא הלך לאט, הקשיב לרוח וחשב על המכתב שהיה לו בכיס."
+  },
+  {
+    "id": "be273899-44ac-5986-a22a-677bd5505af7",
+    "name": "Aisyah",
+    "language": "ms",
+    "file": "be273899-44ac-5986-a22a-677bd5505af7.wav",
+    "transcript": "Selamat pagi! Hari ini saya mahu menceritakan sebuah kisah pendek. Ia bermula di sebuah pekan di tepi laut, tempat semua orang saling mengenali."
+  },
+  {
+    "id": "5e85f408-8ecf-5b6e-8161-548b6911ff7b",
+    "name": "Andres",
+    "language": "tl",
+    "file": "5e85f408-8ecf-5b6e-8161-548b6911ff7b.wav",
+    "transcript": "Mahaba at tahimik ang daan noong gabing iyon. Dahan-dahan siyang naglakad, nakinig sa hangin, at inisip ang sulat sa kanyang bulsa."
+  },
+  {
+    "id": "241a8d04-4dd5-51fb-ac9b-48f12b93fb5b",
+    "name": "Zawadi",
+    "language": "sw",
+    "file": "241a8d04-4dd5-51fb-ac9b-48f12b93fb5b.wav",
+    "transcript": "Habari za asubuhi! Leo nitawasimulia hadithi fupi. Inaanza katika mji mdogo kando ya bahari, ambako watu wote wanajuana."
+  },
+  {
+    "id": "1a72b6cf-0dd7-5b80-a3fe-f4b4ef67dced",
+    "name": "ສົມພອນ",
+    "language": "lo",
+    "file": "1a72b6cf-0dd7-5b80-a3fe-f4b4ef67dced.wav",
+    "transcript": "ແລງມື້ນັ້ນ ເສັ້ນທາງຍາວ ແລະ ງຽບສະຫງົບ. ລາວຍ່າງຊ້າໆ ຟັງສຽງລົມ ແລະ ຄິດເຖິງຈົດໝາຍທີ່ຢູ່ໃນຖົງ."
+  },
+  {
+    "id": "e87b79f9-8d65-52f1-8449-051417bd45e7",
+    "name": "Jonas",
+    "language": "de",
+    "file": "e87b79f9-8d65-52f1-8449-051417bd45e7.wav",
+    "transcript": "Der Weg war lang und still an diesem Abend. Er ging langsam, hörte dem Wind zu und dachte an den Brief in seiner Tasche."
+  },
+  {
+    "id": "654d38c1-7c22-5ba0-8894-df7e4d1de437",
+    "name": "Hugo",
+    "language": "fr",
+    "file": "654d38c1-7c22-5ba0-8894-df7e4d1de437.wav",
+    "transcript": "La route était longue et calme ce soir-là. Il marchait lentement, écoutait le vent et pensait à la lettre dans sa poche."
+  },
+  {
+    "id": "fcf922a7-cfcb-5e34-a745-d9ca7badb9a7",
+    "name": "陈浩",
+    "language": "zh",
+    "file": "fcf922a7-cfcb-5e34-a745-d9ca7badb9a7.wav",
+    "transcript": "那天晚上，路又长又安静。他慢慢地走着，听着风声，想着口袋里的那封信。"
+  },
+  {
+    "id": "c5c752c9-fece-5815-a90e-d16273e1cbe0",
+    "name": "Marco",
+    "language": "it",
+    "file": "c5c752c9-fece-5815-a90e-d16273e1cbe0.wav",
+    "transcript": "La strada era lunga e silenziosa quella sera. Camminava piano, ascoltava il vento e pensava alla lettera che aveva in tasca."
+  },
+  {
+    "id": "41f78d2d-f707-5d31-b755-a9b04170e544",
+    "name": "Beatriz",
+    "language": "pt",
+    "file": "41f78d2d-f707-5d31-b755-a9b04170e544.wav",
+    "transcript": "Bom dia! Hoje vou contar uma pequena história. Ela começa em uma cidade à beira-mar, onde todos se conhecem."
+  },
+  {
+    "id": "9caffb6d-60ce-5cf0-a13e-21a8117703d7",
+    "name": "Jakub",
+    "language": "pl",
+    "file": "9caffb6d-60ce-5cf0-a13e-21a8117703d7.wav",
+    "transcript": "Droga była tego wieczoru długa i cicha. Szedł powoli, słuchał wiatru i myślał o liście, który miał w kieszeni."
+  },
+  {
+    "id": "a7071626-77b1-5b88-9d67-ff0fd99afa60",
+    "name": "Sanne",
+    "language": "nl",
+    "file": "a7071626-77b1-5b88-9d67-ff0fd99afa60.wav",
+    "transcript": "Goedemorgen! Vandaag vertel ik jullie een klein verhaal. Het begint in een stadje aan zee, waar iedereen elkaar kent."
+  },
+  {
+    "id": "924a79cf-1612-5c3f-a43f-cd038996fad6",
+    "name": "健太",
+    "language": "ja",
+    "file": "924a79cf-1612-5c3f-a43f-cd038996fad6.wav",
+    "transcript": "その夜の道は長くて静かでした。彼はゆっくり歩き、風の音を聞きながら、ポケットの手紙のことを考えていました。"
+  },
+  {
+    "id": "a6649d77-6104-5d4b-9fef-85131a81891e",
+    "name": "지은",
+    "language": "ko",
+    "file": "a6649d77-6104-5d4b-9fef-85131a81891e.wav",
+    "transcript": "좋은 아침입니다! 오늘은 짧은 이야기를 하나 들려드릴게요. 모두가 서로를 아는 바닷가 작은 마을에서 시작됩니다."
+  },
+  {
+    "id": "a9d33f2d-80bc-5946-97ad-809ab77df3ce",
+    "name": "Emre",
+    "language": "tr",
+    "file": "a9d33f2d-80bc-5946-97ad-809ab77df3ce.wav",
+    "transcript": "O akşam yol uzun ve sessizdi. Yavaşça yürüyor, rüzgârı dinliyor ve cebindeki mektubu düşünüyordu."
+  },
+  {
+    "id": "b9764a8d-0835-5c5a-97fa-3bb53cb05022",
+    "name": "ليلى",
+    "language": "ar",
+    "file": "b9764a8d-0835-5c5a-97fa-3bb53cb05022.wav",
+    "transcript": "صباح الخير! سأحكي لكم اليوم قصة قصيرة. تبدأ القصة في مدينة صغيرة على البحر، حيث يعرف الجميع بعضهم بعضا."
+  },
+  {
+    "id": "a85afd17-c0d7-570a-baf8-ab399983dd3c",
+    "name": "अर्जुन",
+    "language": "hi",
+    "file": "a85afd17-c0d7-570a-baf8-ab399983dd3c.wav",
+    "transcript": "उस शाम सड़क लंबी और शांत थी। वह धीरे धीरे चल रहा था, हवा की आवाज़ सुन रहा था और जेब में रखी चिट्ठी के बारे में सोच रहा था।"
+  },
+  {
+    "id": "e3037fad-3e72-541f-baf5-445886383e20",
+    "name": "Sari",
+    "language": "id",
+    "file": "e3037fad-3e72-541f-baf5-445886383e20.wav",
+    "transcript": "Selamat pagi! Hari ini saya ingin menceritakan sebuah kisah kecil. Kisahnya dimulai di kota di tepi laut, tempat semua orang saling mengenal."
+  },
+  {
+    "id": "8eadfb2c-5de6-5ddc-9743-cca90b641d1a",
+    "name": "Minh",
+    "language": "vi",
+    "file": "8eadfb2c-5de6-5ddc-9743-cca90b641d1a.wav",
+    "transcript": "Con đường tối hôm đó dài và yên tĩnh. Anh bước chậm rãi, lắng nghe tiếng gió và nghĩ về lá thư trong túi áo."
+  },
+  {
+    "id": "e17619ae-37cd-59ef-948f-25240ffa9670",
+    "name": "มาลี",
+    "language": "th",
+    "file": "e17619ae-37cd-59ef-948f-25240ffa9670.wav",
+    "transcript": "สวัสดีตอนเช้าค่ะ วันนี้ฉันจะเล่าเรื่องสั้นๆ ให้ฟัง เรื่องเริ่มต้นที่เมืองเล็กๆ ริมทะเล ที่ทุกคนรู้จักกันหมด"
+  },
+  {
+    "id": "0b491b35-f583-5ef0-a231-2c023218f7af",
+    "name": "Erik",
+    "language": "sv",
+    "file": "0b491b35-f583-5ef0-a231-2c023218f7af.wav",
+    "transcript": "Vägen var lång och tyst den kvällen. Han gick sakta, lyssnade på vinden och tänkte på brevet i fickan."
+  },
+  {
+    "id": "c15cd791-1ca3-5035-81be-2624bce82047",
+    "name": "Freja",
+    "language": "da",
+    "file": "c15cd791-1ca3-5035-81be-2624bce82047.wav",
+    "transcript": "Godmorgen! I dag vil jeg fortælle en lille historie. Den begynder i en by ved havet, hvor alle kender hinanden."
+  },
+  {
+    "id": "fc619fdb-e2b9-58b3-92de-e7901d194671",
+    "name": "Lars",
+    "language": "no",
+    "file": "fc619fdb-e2b9-58b3-92de-e7901d194671.wav",
+    "transcript": "Veien var lang og stille den kvelden. Han gikk sakte, lyttet til vinden og tenkte på brevet i lommen."
+  },
+  {
+    "id": "c22e4853-d329-5b48-ab84-eb78be02359a",
+    "name": "Aino",
+    "language": "fi",
+    "file": "c22e4853-d329-5b48-ab84-eb78be02359a.wav",
+    "transcript": "Hyvää huomenta! Tänään kerron teille pienen tarinan. Se alkaa meren rannalla olevasta kaupungista, jossa kaikki tuntevat toisensa."
+  },
+  {
+    "id": "1fcc4278-459b-5fa5-8961-72e226c9944c",
+    "name": "Νίκος",
+    "language": "el",
+    "file": "1fcc4278-459b-5fa5-8961-72e226c9944c.wav",
+    "transcript": "Ο δρόμος ήταν μακρύς και ήσυχος εκείνο το βράδυ. Περπατούσε αργά, άκουγε τον άνεμο και σκεφτόταν το γράμμα στην τσέπη του."
+  },
+  {
+    "id": "efec6d9f-cf23-5623-a77c-b00f5c00266b",
+    "name": "נועה",
+    "language": "he",
+    "file": "efec6d9f-cf23-5623-a77c-b00f5c00266b.wav",
+    "transcript": "בוקר טוב! היום אני רוצה לספר לכם סיפור קטן. הוא מתחיל בעיר קטנה ליד הים, שבה כולם מכירים את כולם."
+  },
+  {
+    "id": "67b5f9f1-daad-5909-8e3d-f7e6416332a0",
+    "name": "Hafiz",
+    "language": "ms",
+    "file": "67b5f9f1-daad-5909-8e3d-f7e6416332a0.wav",
+    "transcript": "Jalan pada malam itu panjang dan sunyi. Dia berjalan perlahan, mendengar bunyi angin dan memikirkan surat di dalam poketnya."
+  },
+  {
+    "id": "fa2cbaaa-4707-5388-95be-8a62024392c3",
+    "name": "Tala",
+    "language": "tl",
+    "file": "fa2cbaaa-4707-5388-95be-8a62024392c3.wav",
+    "transcript": "Magandang umaga! May ikukuwento ako sa inyo ngayon. Nagsisimula ito sa isang maliit na bayan sa tabi ng dagat, kung saan magkakakilala ang lahat."
+  },
+  {
+    "id": "7660d8bb-ae86-5c21-ad51-18d9e8dbb0c8",
+    "name": "Juma",
+    "language": "sw",
+    "file": "7660d8bb-ae86-5c21-ad51-18d9e8dbb0c8.wav",
+    "transcript": "Njia ilikuwa ndefu na tulivu jioni ile. Alitembea polepole, akisikiliza upepo na kuifikiria barua iliyokuwa mfukoni mwake."
+  },
+  {
+    "id": "7467f2bb-502f-5531-a660-ea2de240472b",
+    "name": "ມະນີ",
+    "language": "lo",
+    "file": "7467f2bb-502f-5531-a660-ea2de240472b.wav",
+    "transcript": "ສະບາຍດີຕອນເຊົ້າ! ມື້ນີ້ຂ້ອຍຈະເລົ່າເລື່ອງສັ້ນໃຫ້ຟັງ. ເລື່ອງເລີ່ມຕົ້ນຢູ່ເມືອງນ້ອຍແຄມທະເລ ບ່ອນທີ່ທຸກຄົນຮູ້ຈັກກັນ."
   }
 ]
