@@ -13,7 +13,8 @@ RUN dotnet publish src/VoiceCloning.Api -c Release --no-restore -o /app/api \
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.12-alpine3.24 AS base
 WORKDIR /app
-RUN mkdir /data && chown $APP_UID /data
+# Npgsql looks for Kerberos at the start and prints an error without it.
+RUN apk add --no-cache krb5-libs && mkdir /data && chown $APP_UID /data
 ENV Storage__Root=/data/files DataProtection__KeysDirectory=/data/keys Presets__Directory=/app/presets
 VOLUME /data
 
