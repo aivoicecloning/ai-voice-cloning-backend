@@ -1,0 +1,79 @@
+[
+  {
+    "id": "49c2fc40-8d3b-5cc7-bc5c-69b57b97e444",
+    "name": "Emma",
+    "language": "en",
+    "file": "49c2fc40-8d3b-5cc7-bc5c-69b57b97e444.wav",
+    "transcript": "Good morning! I have a little story for you today. It begins in a small town by the sea, where everyone knows each other."
+  },
+  {
+    "id": "6b064fc8-685f-5493-bcf1-8b6ad6c3c4c4",
+    "name": "James",
+    "language": "en",
+    "file": "6b064fc8-685f-5493-bcf1-8b6ad6c3c4c4.wav",
+    "transcript": "The road was long and quiet that evening. He walked slowly, listening to the wind, and thought about the letter in his pocket."
+  },
+  {
+    "id": "a28e0039-3543-57e9-ba50-bafac296c1e8",
+    "name": "Oliver",
+    "language": "en",
+    "file": "a28e0039-3543-57e9-ba50-bafac296c1e8.wav",
+    "transcript": "Welcome back! Today we are going to try something new, and I promise it is much easier than it looks. Ready? Let's go."
+  },
+  {
+    "id": "b340312c-6816-5abe-9c9e-984cdeaa0ead",
+    "name": "Анна",
+    "language": "ru",
+    "file": "b340312c-6816-5abe-9c9e-984cdeaa0ead.wav",
+    "transcript": "Доброе утро! Сегодня я расскажу вам небольшую историю. Она начинается в маленьком городе у моря, где все знают друг друга."
+  },
+  {
+    "id": "c06302af-527b-59bf-a9c3-3805377f0cc4",
+    "name": "Дмитрий",
+    "language": "ru",
+    "file": "c06302af-527b-59bf-a9c3-3805377f0cc4.wav",
+    "transcript": "Дорога в тот вечер была длинной и тихой. Он шёл не спеша, слушал ветер и думал о письме, которое лежало в кармане."
+  },
+  {
+    "id": "2196d2db-1c40-5dc3-809e-85fa287918c7",
+    "name": "Вера",
+    "language": "ru",
+    "file": "2196d2db-1c40-5dc3-809e-85fa287918c7.wav",
+    "transcript": "Садись поближе, я налью тебе чаю. Знаешь, в нашем саду когда-то росла огромная яблоня, и каждую осень мы собирали урожай."
+  },
+  {
+    "id": "d573e08b-a329-5521-b4f0-0de6fa36330b",
+    "name": "Lucía",
+    "language": "es",
+    "file": "d573e08b-a329-5521-b4f0-0de6fa36330b.wav",
+    "transcript": "¡Buenos días! Hoy quiero contarte una pequeña historia. Empieza en un pueblo junto al mar, donde todos se conocen."
+  },
+  {
+    "id": "76cde8a4-5b5f-5247-b2f0-439cc04eaf3d",
+    "name": "Mateo",
+    "language": "es",
+    "file": "76cde8a4-5b5f-5247-b2f0-439cc04eaf3d.wav",
+    "transcript": "El camino era largo y tranquilo aquella tarde. Caminaba despacio, escuchando el viento, y pensaba en la carta que llevaba."
+  },
+  {
+    "id": "a062d00b-1d3a-5947-b1df-ca83bcca5597",
+    "name": "Lena",
+    "language": "de",
+    "file": "a062d00b-1d3a-5947-b1df-ca83bcca5597.wav",
+    "transcript": "Guten Morgen! Heute erzähle ich Ihnen eine kleine Geschichte. Sie beginnt in einer Stadt am Meer, in der sich alle kennen."
+  },
+  {
+    "id": "c40fddde-3923-5b84-9619-154742d93902",
+    "name": "Camille",
+    "language": "fr",
+    "file": "c40fddde-3923-5b84-9619-154742d93902.wav",
+    "transcript": "Bonjour ! Aujourd'hui, je vais vous raconter une petite histoire. Elle commence dans une ville au bord de la mer."
+  },
+  {
+    "id": "171bb44f-1133-5aad-943e-f82438413180",
+    "name": "林悦",
+    "language": "zh",
+    "file": "171bb44f-1133-5aad-943e-f82438413180.wav",
+    "transcript": "早上好！今天我想给你讲一个小故事。故事发生在海边的一座小镇，那里的人们彼此都认识。"
+  }
+]
