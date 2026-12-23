@@ -11,7 +11,7 @@ internal sealed class SpeechJobRepository(AppDbContext db) : ISpeechJobRepositor
         db.SpeechJobs.FirstOrDefaultAsync(j => j.Id == id, ct);
 
     public async Task<Page<SpeechJob>> ListAsync(
-        Guid userId, Guid? projectId, Guid? textId, int skip, int take, CancellationToken ct)
+        Guid userId, Guid? projectId, Guid? textId, string? search, int skip, int take, CancellationToken ct)
     {
         var owned = db.SpeechJobs
             .AsNoTracking()
@@ -19,6 +19,14 @@ internal sealed class SpeechJobRepository(AppDbContext db) : ISpeechJobRepositor
             .Where(j => textId != null
                 ? j.TextId == textId
                 : db.Projects.Any(p => p.Id == j.ProjectId && (projectId == null ? p.IsDefault : p.Id == projectId)));
+        if (!string.IsNullOrEmpty(search))
+        {
+            var words = search.ToLowerInvariant();
+            owned = owned.Where(j => j.Text.ToLower().Contains(words)
+                || j.VoiceName.ToLower().Contains(words)
+                || (j.TranslatedText != null && j.TranslatedText.ToLower().Contains(words)));
+        }
+
         var items = await owned.OrderByDescending(j => j.CreatedAt).Skip(skip).Take(take).ToListAsync(ct);
         return new Page<SpeechJob>(items, await owned.CountAsync(ct));
     }

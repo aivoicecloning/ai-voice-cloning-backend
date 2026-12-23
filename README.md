@@ -67,6 +67,7 @@ Recordings belong to projects. Everybody has one called `Default`, and it is use
 apps send texts to `POST /api/projects/{id}/texts`. They wait there, can be changed and merged, and cost nothing until
 `POST /api/projects/{id}/texts/voice` voices them. A text can be voiced many times and keeps all its recordings, also
 after a merge. `GET /api/projects/{id}/texts` returns the waiting texts, with `?all=true` all texts and their recordings.
+`GET /api/speech?projectId={id}&search={words}` finds recordings by the text, its translation or the voice.
 
 ## Settings
 

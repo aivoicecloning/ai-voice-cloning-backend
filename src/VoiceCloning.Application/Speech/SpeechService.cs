@@ -105,8 +105,9 @@ public sealed class SpeechService(
 
     /// <param name="projectId">Null means the default project, unless a text is given.</param>
     public Task<Page<SpeechJob>> ListAsync(
-        Guid userId, Guid? projectId, Guid? textId, int skip, int take, CancellationToken ct) =>
-        jobs.ListAsync(userId, projectId, textId, Math.Max(skip, 0), Math.Clamp(take, 1, MaxPageSize), ct);
+        Guid userId, Guid? projectId, Guid? textId, string? search, int skip, int take, CancellationToken ct) =>
+        jobs.ListAsync(
+            userId, projectId, textId, search?.Trim(), Math.Max(skip, 0), Math.Clamp(take, 1, MaxPageSize), ct);
 
     public async Task<SpeechJob> GetAsync(Guid jobId, Guid userId, CancellationToken ct)
     {

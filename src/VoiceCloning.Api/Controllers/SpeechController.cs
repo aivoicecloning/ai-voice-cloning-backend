@@ -24,16 +24,18 @@ public sealed class SpeechController(SpeechService speech, CurrentUser currentUs
     }
 
     /// <summary>Returns the recordings of a text, of a project or, without both, of the default project.</summary>
+    /// <param name="search">Part of the text, of its translation or of the name of the voice, in any letter case.</param>
     [HttpGet]
     public async Task<Page<SpeechResponse>> List(
-        CancellationToken ct, Guid? projectId = null, Guid? textId = null, int skip = 0, int take = 20)
+        CancellationToken ct, Guid? projectId = null, Guid? textId = null, string? search = null, int skip = 0,
+        int take = 20)
     {
         if (currentUser.Id is not { } userId)
         {
             return new Page<SpeechResponse>([], 0);
         }
 
-        var page = await speech.ListAsync(userId, projectId, textId, skip, take, ct);
+        var page = await speech.ListAsync(userId, projectId, textId, search, skip, take, ct);
         return new Page<SpeechResponse>([.. page.Items.Select(SpeechResponse.From)], page.Total);
     }
 

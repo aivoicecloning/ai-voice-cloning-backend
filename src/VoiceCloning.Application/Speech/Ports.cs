@@ -7,7 +7,7 @@ public interface ISpeechJobRepository
 {
     Task<SpeechJob?> FindAsync(Guid id, CancellationToken ct);
     Task<Page<SpeechJob>> ListAsync(
-        Guid userId, Guid? projectId, Guid? textId, int skip, int take, CancellationToken ct);
+        Guid userId, Guid? projectId, Guid? textId, string? search, int skip, int take, CancellationToken ct);
     Task<IReadOnlyList<SpeechJob>> ListAllAsync(Guid userId, CancellationToken ct);
     Task<IReadOnlyList<SpeechJob>> ListByProjectAsync(Guid projectId, CancellationToken ct);
     Task<IReadOnlyList<SpeechJob>> ListByTextsAsync(IReadOnlyCollection<Guid> textIds, CancellationToken ct);

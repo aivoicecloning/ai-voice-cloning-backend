@@ -135,6 +135,30 @@ public sealed class ProjectTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Recordings_are_searched_by_words_and_voice_in_any_letter_case()
+    {
+        await _client.SignInAsync();
+        var projectId = await CreateAsync("Podcast");
+        var voiceId = await _client.CreateVoiceAsync();
+        foreach (var text in (string[])["Привет, МИР", "Growth of 100%", "Growth of 1000"])
+        {
+            await SpeakAsync(new { voiceId, text, allowExternal = false, projectId });
+        }
+
+        await SpeakAsync(new { voiceId, text = "Мир in another project", allowExternal = false });
+        var voiceName = (await AllTextsAsync(projectId))[0]!["recordings"]![0]!["voiceName"]!.GetValue<string>();
+        Task<string[]> SearchAsync(string words) =>
+            TextsOfAsync($"api/speech?projectId={projectId}&search={Uri.EscapeDataString(words)}");
+
+        Assert.Equal(["Привет, МИР"], await SearchAsync(" мир "));
+        // Special characters of the database are ordinary ones here.
+        Assert.Equal(["Growth of 100%"], await SearchAsync("100%"));
+        Assert.Empty(await SearchAsync("growth_of"));
+        Assert.Equal(3, (await SearchAsync(voiceName.ToUpperInvariant())).Length);
+        Assert.Equal(3, (await SearchAsync(" ")).Length);
+    }
+
+    [Fact]
     public async Task A_text_keeps_all_its_recordings()
     {
         await _client.SignInAsync();
