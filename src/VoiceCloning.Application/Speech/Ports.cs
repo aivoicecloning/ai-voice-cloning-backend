@@ -20,6 +20,18 @@ public interface ISpeechJobRepository
     Task<IReadOnlyList<SpeechJob>> ListStaleAsync(
         SpeechJobStatus status, DateTimeOffset updatedBefore, int limit, CancellationToken ct);
 
+    /// <summary>Queued jobs whose message still has to be sent, untouched since before the moment, oldest first.</summary>
+    Task<IReadOnlyList<SpeechJob>> ListUnpublishedAsync(DateTimeOffset updatedBefore, int limit, CancellationToken ct);
+
+    /// <summary>Queued jobs of a lane whose message was sent before the moment, oldest first.</summary>
+    Task<IReadOnlyList<SpeechJob>> ListPublishedAsync(
+        SpeechLane lane, DateTimeOffset publishedBefore, int limit, CancellationToken ct);
+
+    /// <summary>Returns false when the job has been started or published by somebody else since it was read.</summary>
+    Task<bool> TryMarkPublishedAsync(SpeechJob job, DateTimeOffset now, CancellationToken ct);
+
+    Task MarkUnpublishedAsync(Guid id, CancellationToken ct);
+
     void Add(SpeechJob job);
     void Remove(SpeechJob job);
 }
@@ -56,7 +68,20 @@ public interface IProjectRepository
 /// <summary>Raised when another worker changed the job first.</summary>
 public sealed class ConcurrentUpdateException(Exception inner) : Exception("The record was changed concurrently.", inner);
 
+/// <summary>
+/// Jobs that may only use our own engine wait separately from those that may use external services. Our engine can be
+/// slow, and the others must not wait for it.
+/// </summary>
+public enum SpeechLane
+{
+    Own,
+    External,
+}
+
 public interface ISpeechQueue
 {
-    Task EnqueueAsync(Guid jobId, CancellationToken ct);
+    Task EnqueueAsync(SpeechLane lane, Guid jobId, CancellationToken ct);
+
+    /// <summary>Whether no message waits for a free worker.</summary>
+    Task<bool> IsEmptyAsync(SpeechLane lane, CancellationToken ct);
 }

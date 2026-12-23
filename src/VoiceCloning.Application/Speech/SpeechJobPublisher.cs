@@ -1,0 +1,21 @@
+using VoiceCloning.Domain.Speech;
+
+namespace VoiceCloning.Application.Speech;
+
+/// <summary>Tells the workers about a job that is already saved as published.</summary>
+public sealed class SpeechJobPublisher(ISpeechJobRepository jobs, ISpeechQueue queue)
+{
+    public async Task PublishAsync(SpeechJob job, CancellationToken ct)
+    {
+        try
+        {
+            await queue.EnqueueAsync(job.AllowExternal ? SpeechLane.External : SpeechLane.Own, job.Id, ct);
+        }
+        catch
+        {
+            // The recovery pass sends it again.
+            await jobs.MarkUnpublishedAsync(job.Id, CancellationToken.None);
+            throw;
+        }
+    }
+}

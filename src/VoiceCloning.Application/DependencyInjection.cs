@@ -22,6 +22,7 @@ public static class DependencyInjection
             .AddScoped<OrderService>()
             .AddScoped<SpeechService>()
             .AddScoped<ProjectService>()
+            .AddScoped<SpeechJobPublisher>()
             .AddScoped<SpeechJobProcessor>()
             .AddScoped<SpeechJobRecovery>()
             .AddScoped<AnalyticsService>();

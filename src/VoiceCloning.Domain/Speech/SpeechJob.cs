@@ -32,6 +32,9 @@ public sealed class SpeechJob
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    /// <summary>When the message for the workers was sent; null while it still has to be sent.</summary>
+    public DateTimeOffset? PublishedAt { get; private set; }
+
     public string SpokenText => TranslatedText ?? Text;
     public bool IsFinished => Status is SpeechJobStatus.Completed or SpeechJobStatus.Failed;
 
@@ -54,6 +57,7 @@ public sealed class SpeechJob
             Status = SpeechJobStatus.Queued,
             CreatedAt = now,
             UpdatedAt = now,
+            PublishedAt = now,
         };
 
     /// <summary>The texts were merged.</summary>
@@ -84,6 +88,7 @@ public sealed class SpeechJob
         Require(SpeechJobStatus.Running);
         Status = SpeechJobStatus.Queued;
         UpdatedAt = now;
+        PublishedAt = null;
     }
 
     public void Fail(string errorCode, DateTimeOffset now)

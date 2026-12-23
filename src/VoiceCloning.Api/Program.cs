@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using StackExchange.Redis;
 using VoiceCloning.Api.Infrastructure;
 using VoiceCloning.Application;
 using VoiceCloning.Infrastructure;
@@ -30,8 +31,13 @@ app.MapControllers();
 await using (var scope = app.Services.CreateAsyncScope())
 {
     await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+    await scope.ServiceProvider.GetRequiredService<SessionKeyImporter>().ImportAsync(
+        app.Configuration["DataProtection:KeysDirectory"] ?? "data/keys", CancellationToken.None);
     await scope.ServiceProvider.GetRequiredService<PresetVoiceSeeder>().SeedAsync(CancellationToken.None);
 }
+
+// Connects now: a connection opened by the first requests would block all of them.
+app.Services.GetService<IConnectionMultiplexer>();
 
 await app.RunAsync();
 

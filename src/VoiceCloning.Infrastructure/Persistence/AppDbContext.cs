@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using VoiceCloning.Application.Common;
 using VoiceCloning.Application.Speech;
@@ -13,7 +14,8 @@ namespace VoiceCloning.Infrastructure.Persistence;
 /// Every module owns a database schema, and there are no foreign keys between schemas. A module can therefore move to
 /// its own service together with its tables.
 /// </summary>
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options), IUnitOfWork
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
+    : DbContext(options), IUnitOfWork, IDataProtectionKeyContext
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<Voice> Voices => Set<Voice>();
@@ -24,6 +26,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
     public DbSet<PaymentOrder> PaymentOrders => Set<PaymentOrder>();
     public DbSet<AnalyticsEvent> AnalyticsEvents => Set<AnalyticsEvent>();
+
+    /// <summary>The keys that protect session cookies, the same for all copies of the API.</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);

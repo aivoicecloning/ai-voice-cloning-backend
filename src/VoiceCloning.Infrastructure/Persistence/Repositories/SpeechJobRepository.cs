@@ -60,6 +60,35 @@ internal sealed class SpeechJobRepository(AppDbContext db) : ISpeechJobRepositor
             .Take(limit)
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<SpeechJob>> ListUnpublishedAsync(
+        DateTimeOffset updatedBefore, int limit, CancellationToken ct) =>
+        await db.SpeechJobs
+            .AsNoTracking()
+            .Where(j => j.Status == SpeechJobStatus.Queued && j.PublishedAt == null && j.UpdatedAt < updatedBefore)
+            .OrderBy(j => j.UpdatedAt)
+            .Take(limit)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<SpeechJob>> ListPublishedAsync(
+        SpeechLane lane, DateTimeOffset publishedBefore, int limit, CancellationToken ct) =>
+        await db.SpeechJobs
+            .AsNoTracking()
+            .Where(j => j.Status == SpeechJobStatus.Queued && j.PublishedAt < publishedBefore)
+            .Where(j => j.AllowExternal == (lane == SpeechLane.External))
+            .OrderBy(j => j.PublishedAt)
+            .Take(limit)
+            .ToListAsync(ct);
+
+    public async Task<bool> TryMarkPublishedAsync(SpeechJob job, DateTimeOffset now, CancellationToken ct) =>
+        await db.SpeechJobs
+            .Where(j => j.Id == job.Id && j.Status == SpeechJobStatus.Queued && j.PublishedAt == job.PublishedAt)
+            .ExecuteUpdateAsync(set => set.SetProperty(j => j.PublishedAt, now), ct) > 0;
+
+    public Task MarkUnpublishedAsync(Guid id, CancellationToken ct) =>
+        db.SpeechJobs
+            .Where(j => j.Id == id && j.Status == SpeechJobStatus.Queued)
+            .ExecuteUpdateAsync(set => set.SetProperty(j => j.PublishedAt, (DateTimeOffset?)null), ct);
+
     public void Add(SpeechJob job) => db.SpeechJobs.Add(job);
 
     public void Remove(SpeechJob job) => db.SpeechJobs.Remove(job);

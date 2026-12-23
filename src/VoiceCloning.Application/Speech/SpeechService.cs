@@ -18,7 +18,7 @@ public sealed record CreateSpeechCommand(
 
 public sealed class SpeechService(
     ISpeechJobRepository jobs, IProjectRepository projects, VoiceService voices, WalletService wallet, LanguageCatalog languages,
-    ISpeechQueue queue, IFileStorage files, IUnitOfWork unitOfWork, IOptions<SpeechOptions> options, TimeProvider clock,
+    SpeechJobPublisher publisher, IFileStorage files, IUnitOfWork unitOfWork, IOptions<SpeechOptions> options, TimeProvider clock,
     ILogger<SpeechService> logger)
 {
     private const int MaxPageSize = 50;
@@ -67,7 +67,7 @@ public sealed class SpeechService(
         }
 
         await SaveOrRefundAsync(job, ct);
-        await PublishAsync(job.Id, ct);
+        await PublishAsync(job, ct);
         return job;
     }
 
@@ -224,16 +224,16 @@ public sealed class SpeechService(
         }
     }
 
-    private async Task PublishAsync(Guid jobId, CancellationToken ct)
+    private async Task PublishAsync(SpeechJob job, CancellationToken ct)
     {
         try
         {
-            await queue.EnqueueAsync(jobId, ct);
+            await publisher.PublishAsync(job, ct);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // The job is already saved, so the recovery pass will publish it once the broker is back.
-            logger.LogWarning(exception, "Could not publish speech job {JobId}", jobId);
+            logger.LogWarning(exception, "Could not publish speech job {JobId}", job.Id);
         }
     }
 }

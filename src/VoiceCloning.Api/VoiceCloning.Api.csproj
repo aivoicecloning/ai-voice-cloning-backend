@@ -3,5 +3,6 @@
     <ProjectReference Include="..\VoiceCloning.Infrastructure\VoiceCloning.Infrastructure.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="StackExchange.Redis" />
   </ItemGroup>
 </Project>

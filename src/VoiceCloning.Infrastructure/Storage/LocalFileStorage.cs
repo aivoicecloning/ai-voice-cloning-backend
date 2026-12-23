@@ -3,13 +3,6 @@ using VoiceCloning.Application.Common;
 
 namespace VoiceCloning.Infrastructure.Storage;
 
-public sealed class StorageOptions
-{
-    public const string Section = "Storage";
-
-    public string Root { get; init; } = "data/files";
-}
-
 /// <summary>Keeps files on a volume shared by the API and the worker.</summary>
 internal sealed class LocalFileStorage(IOptions<StorageOptions> options) : IFileStorage
 {

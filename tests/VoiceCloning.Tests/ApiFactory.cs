@@ -51,6 +51,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 internal sealed class FakeVoiceGateway : IVoiceGateway
 {
     public const string FailingText = "this text fails";
+    public const string SlowText = "this text takes long";
+
+    private readonly TaskCompletionSource _slowEngine = new();
+
+    public void FinishSlowTexts() => _slowEngine.TrySetResult();
 
     public Task<GatewayCapabilities> GetCapabilitiesAsync(CancellationToken ct) =>
         Task.FromResult(new GatewayCapabilities(["en", "ru"]));
@@ -58,10 +63,17 @@ internal sealed class FakeVoiceGateway : IVoiceGateway
     public Task<string> TranslateAsync(string text, string targetLanguage, CancellationToken ct) =>
         Task.FromResult($"{targetLanguage}:{text}");
 
-    public Task<SynthesizedSpeech> SynthesizeAsync(SynthesisRequest request, CancellationToken ct) =>
-        request.Text == FailingText
+    public async Task<SynthesizedSpeech> SynthesizeAsync(SynthesisRequest request, CancellationToken ct)
+    {
+        if (request.Text == SlowText)
+        {
+            await _slowEngine.Task.WaitAsync(ct);
+        }
+
+        return request.Text == FailingText
             ? throw new VoiceGatewayException("generation_failed", isTransient: true, "Boom")
-            : Task.FromResult(new SynthesizedSpeech("audio"u8.ToArray(), "audio/mpeg", UsedFallback: true));
+            : new SynthesizedSpeech("audio"u8.ToArray(), "audio/mpeg", UsedFallback: true);
+    }
 }
 
 /// <summary>Treats the token itself as the Google account name.</summary>

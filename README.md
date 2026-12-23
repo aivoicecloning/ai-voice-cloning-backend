@@ -61,6 +61,15 @@ gives two separate accounts.
 
 The database is the source of truth. If a message or a worker is lost, the recovery pass publishes the job again.
 
+Jobs whose owner has not allowed external services wait in a queue of their own, because our own engine may be slow and
+must not hold up the others.
+
+## Several servers
+
+The API and the worker can run in any number of copies. They share PostgreSQL, which also keeps the keys of the session
+cookies, and RabbitMQ. Copies on different servers also need `ConnectionStrings__Redis` for common request limits and
+`Storage__S3__*` for the files.
+
 ## Projects
 
 Recordings belong to projects. Everybody has one called `Default`, and it is used when a request names no project. Other
@@ -83,7 +92,10 @@ Set through environment variables, `__` separates the levels.
 | `Telegram__ClientId` | Telegram sign-in, the numeric bot id; disabled when empty |
 | `Admin__Emails__0` | Who can see the analytics summary |
 | `Billing__TestPaymentsEnabled` | Orders are confirmed without money. Never enable in production |
+| `RabbitMq__OwnConcurrency`, `RabbitMq__ExternalConcurrency` | Jobs one worker runs at the same time, without and with external services allowed |
+| `ConnectionStrings__Redis` | Request limits common for all copies of the API; counted in memory when empty |
 | `Storage__Root` | Folder shared by the API and the worker |
+| `Storage__S3__Bucket`, `ServiceUrl`, `Region`, `AccessKey`, `SecretKey` | A bucket instead of the folder |
 
 ## Tests
 

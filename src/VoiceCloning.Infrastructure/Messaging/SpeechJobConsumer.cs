@@ -18,13 +18,23 @@ public sealed class SpeechJobConsumer(
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await using var connection = await ConnectAsync(stoppingToken);
-        await using var channel = await connection.CreateChannelAsync(
+        await using var own = await ConsumeAsync(
+            connection, SpeechLane.Own, options.Value.OwnConcurrency, stoppingToken);
+        await using var external = await ConsumeAsync(
+            connection, SpeechLane.External, options.Value.ExternalConcurrency, stoppingToken);
+        await Task.Delay(Timeout.Infinite, stoppingToken);
+    }
+
+    private async Task<IChannel> ConsumeAsync(
+        IConnection connection, SpeechLane lane, ushort concurrency, CancellationToken stoppingToken)
+    {
+        var channel = await connection.CreateChannelAsync(
             new CreateChannelOptions(
                 publisherConfirmationsEnabled: false, publisherConfirmationTrackingEnabled: false,
-                consumerDispatchConcurrency: options.Value.Concurrency),
+                consumerDispatchConcurrency: concurrency),
             stoppingToken);
-        await channel.DeclareSpeechQueueAsync(options.Value.Queue, stoppingToken);
-        await channel.BasicQosAsync(0, options.Value.Concurrency, global: false, stoppingToken);
+        await channel.DeclareSpeechQueueAsync(lane, stoppingToken);
+        await channel.BasicQosAsync(0, concurrency, global: false, stoppingToken);
 
         var consumer = new AsyncEventingBasicConsumer(channel);
         consumer.ReceivedAsync += async (_, delivery) =>
@@ -32,9 +42,9 @@ public sealed class SpeechJobConsumer(
             await ProcessAsync(new Guid(delivery.Body.Span), stoppingToken);
             await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, stoppingToken);
         };
-        await channel.BasicConsumeAsync(options.Value.Queue, autoAck: false, consumer, stoppingToken);
-        logger.LogInformation("Waiting for speech jobs, {Concurrency} at a time", options.Value.Concurrency);
-        await Task.Delay(Timeout.Infinite, stoppingToken);
+        await channel.BasicConsumeAsync(SpeechQueueTopology.GetQueue(lane), autoAck: false, consumer, stoppingToken);
+        logger.LogInformation("Waiting for speech jobs in lane {Lane}, {Concurrency} at a time", lane, concurrency);
+        return channel;
     }
 
     private async Task ProcessAsync(Guid jobId, CancellationToken ct)

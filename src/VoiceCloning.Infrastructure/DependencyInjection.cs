@@ -41,7 +41,7 @@ public static class DependencyInjection
         return services
             .AddPersistence(configuration)
             .AddVoiceGateway(configuration)
-            .AddSingleton<IFileStorage, LocalFileStorage>()
+            .AddFileStorage(configuration)
             .AddSingleton<IAudioNormalizer, FfmpegAudioNormalizer>()
             .AddSingleton<ISpeechQueue, RabbitMqSpeechQueue>()
             .AddSingleton<IGoogleTokenVerifier, GoogleTokenVerifier>()
@@ -60,7 +60,16 @@ public static class DependencyInjection
             .AddScoped<IWalletRepository, WalletRepository>()
             .AddScoped<IPaymentOrderRepository, PaymentOrderRepository>()
             .AddScoped<IAnalyticsRepository, AnalyticsRepository>()
-            .AddScoped<PresetVoiceSeeder>();
+            .AddScoped<PresetVoiceSeeder>()
+            .AddScoped<SessionKeyImporter>();
+
+    private static IServiceCollection AddFileStorage(this IServiceCollection services, IConfiguration configuration)
+    {
+        var options = configuration.GetSection(StorageOptions.Section).Get<StorageOptions>() ?? new();
+        return options.S3.Bucket.Length > 0
+            ? services.AddSingleton<IFileStorage, S3FileStorage>()
+            : services.AddSingleton<IFileStorage, LocalFileStorage>();
+    }
 
     private static IServiceCollection AddVoiceGateway(this IServiceCollection services, IConfiguration configuration)
     {

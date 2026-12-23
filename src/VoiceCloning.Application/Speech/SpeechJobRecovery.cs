@@ -9,8 +9,8 @@ namespace VoiceCloning.Application.Speech;
 /// was lost or delayed for a retry, and rescues jobs whose worker crashed.
 /// </summary>
 public sealed class SpeechJobRecovery(
-    ISpeechJobRepository jobs, SpeechJobProcessor processor, ISpeechQueue queue, IOptions<SpeechOptions> options,
-    TimeProvider clock, ILogger<SpeechJobRecovery> logger)
+    ISpeechJobRepository jobs, SpeechJobProcessor processor, SpeechJobPublisher publisher, ISpeechQueue queue,
+    IOptions<SpeechOptions> options, TimeProvider clock, ILogger<SpeechJobRecovery> logger)
 {
     private const int BatchSize = 100;
 
@@ -24,17 +24,41 @@ public sealed class SpeechJobRecovery(
             await processor.RecoverAbandonedAsync(job, ct);
         }
 
-        var waiting = await jobs.ListStaleAsync(
-            SpeechJobStatus.Queued, now - options.Value.RequeueAfter, BatchSize, ct);
-        foreach (var job in waiting)
+        var published = await PublishAsync(
+            await jobs.ListUnpublishedAsync(now - options.Value.RequeueAfter, BatchSize, ct), ct);
+        foreach (var lane in Enum.GetValues<SpeechLane>())
         {
-            await queue.EnqueueAsync(job.Id, ct);
+            published += await PublishAsync(await ListLostAsync(lane, now, ct), ct);
         }
 
-        if (abandoned.Count + waiting.Count > 0)
+        if (abandoned.Count + published > 0)
         {
-            logger.LogInformation(
-                "Recovery: {Abandoned} abandoned, {Waiting} republished", abandoned.Count, waiting.Count);
+            logger.LogInformation("Recovery: {Abandoned} abandoned, {Published} published", abandoned.Count, published);
         }
+    }
+
+    /// <summary>
+    /// While other messages wait, a job most likely just waits for its turn. Publishing it again and again would fill
+    /// the queue with duplicates.
+    /// </summary>
+    private async Task<IReadOnlyList<SpeechJob>> ListLostAsync(SpeechLane lane, DateTimeOffset now, CancellationToken ct)
+    {
+        var patience = await queue.IsEmptyAsync(lane, ct) ? options.Value.RequeueAfter : options.Value.RepublishAfter;
+        return await jobs.ListPublishedAsync(lane, now - patience, BatchSize, ct);
+    }
+
+    private async Task<int> PublishAsync(IReadOnlyList<SpeechJob> waiting, CancellationToken ct)
+    {
+        var published = 0;
+        foreach (var job in waiting)
+        {
+            if (await jobs.TryMarkPublishedAsync(job, clock.GetUtcNow(), ct))
+            {
+                await publisher.PublishAsync(job, ct);
+                published++;
+            }
+        }
+
+        return published;
     }
 }

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using VoiceCloning.Domain.Analytics;
@@ -20,6 +21,11 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.HasIndex(u => u.TelegramId).IsUnique();
         builder.HasIndex(u => u.CreatedAt).HasFilter("\"GoogleSubject\" IS NULL AND \"TelegramId\" IS NULL");
     }
+}
+
+internal sealed class DataProtectionKeyConfiguration : IEntityTypeConfiguration<DataProtectionKey>
+{
+    public void Configure(EntityTypeBuilder<DataProtectionKey> builder) => builder.ToTable("session_keys", "identity");
 }
 
 internal sealed class VoiceConfiguration : IEntityTypeConfiguration<Voice>

@@ -9,6 +9,8 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
+using StackExchange.Redis;
+using VoiceCloning.Infrastructure.Persistence;
 
 namespace VoiceCloning.Api.Infrastructure;
 
@@ -34,8 +36,7 @@ internal static class ApiSetup
         services.AddHttpContextAccessor();
         services.AddScoped<CurrentUser>();
         services.AddHealthChecks();
-        services.AddDataProtection().PersistKeysToFileSystem(
-            new DirectoryInfo(configuration["DataProtection:KeysDirectory"] ?? "data/keys"));
+        services.AddDataProtection().PersistKeysToDbContext<AppDbContext>();
 
         // The API is reachable only through the reverse proxy, whose container address is not known in advance.
         services.Configure<ForwardedHeadersOptions>(options =>
@@ -71,24 +72,38 @@ internal static class ApiSetup
         return services;
     }
 
-    private static IServiceCollection AddLimits(this IServiceCollection services, IConfiguration configuration) =>
-        services.AddRateLimiter(limiter =>
+    private static IServiceCollection AddLimits(this IServiceCollection services, IConfiguration configuration)
+    {
+        if (configuration.GetConnectionString("Redis") is { Length: > 0 } redis)
+        {
+            services.AddSingleton<IConnectionMultiplexer>(_ => RedisWindowLimiter.Connect(redis));
+        }
+
+        return services.AddRateLimiter(limiter =>
         {
             limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            limiter.AddPolicy(Policies.Expensive, context => PerAddress(context, configuration.GetValue(
-                "RateLimits:ExpensivePerMinute", 20)));
-            limiter.AddPolicy(Policies.Analytics, context => PerAddress(context, configuration.GetValue(
-                "RateLimits:AnalyticsPerMinute", 120)));
+            limiter.AddPolicy(Policies.Expensive, context => PerAddress(
+                context, Policies.Expensive, configuration.GetValue("RateLimits:ExpensivePerMinute", 20)));
+            limiter.AddPolicy(Policies.Analytics, context => PerAddress(
+                context, Policies.Analytics, configuration.GetValue("RateLimits:AnalyticsPerMinute", 120)));
         });
+    }
 
-    private static RateLimitPartition<string> PerAddress(HttpContext context, int permitsPerMinute) =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            ToLimitKey(context.Connection.RemoteIpAddress),
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = permitsPerMinute,
-                Window = TimeSpan.FromMinutes(1),
-            });
+    /// <summary>Counted in Redis for all copies of the API together, or in memory when there is no Redis.</summary>
+    private static RateLimitPartition<string> PerAddress(HttpContext context, string policy, int permitsPerMinute)
+    {
+        var window = TimeSpan.FromMinutes(1);
+        var address = ToLimitKey(context.Connection.RemoteIpAddress);
+        if (context.RequestServices.GetService<IConnectionMultiplexer>() is { } redis)
+        {
+            var logger = context.RequestServices.GetRequiredService<ILogger<RedisWindowLimiter>>();
+            return RateLimitPartition.Get(address, key => new RedisWindowLimiter(
+                redis, $"limit:{policy}:{key}", permitsPerMinute, window, logger));
+        }
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            address, _ => new FixedWindowRateLimiterOptions { PermitLimit = permitsPerMinute, Window = window });
+    }
 
     /// <summary>One IPv6 visitor owns a whole /64 network and could use a new address for every request.</summary>
     private static string ToLimitKey(IPAddress? address) => address switch

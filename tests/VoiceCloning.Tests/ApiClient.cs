@@ -2,11 +2,12 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace VoiceCloning.Tests;
 
 /// <summary>One visitor with their own cookies.</summary>
-internal sealed class ApiClient(ApiFactory factory)
+internal sealed class ApiClient(WebApplicationFactory<Program> factory)
 {
     public HttpClient Http { get; } = factory.CreateClient();
 
@@ -37,8 +38,9 @@ internal sealed class ApiClient(ApiFactory factory)
     public async Task<string> CreateVoiceAsync() =>
         (await ReadAsync(await UploadVoiceAsync(TestAudio.CreateWav(seconds: 6))))["id"]!.GetValue<string>();
 
-    public Task<HttpResponseMessage> CreateSpeechAsync(string voiceId, string text, string? language = null) =>
-        Http.PostAsJsonAsync("api/speech", new { voiceId, text, language, allowExternal = false });
+    public Task<HttpResponseMessage> CreateSpeechAsync(
+        string voiceId, string text, string? language = null, bool allowExternal = false) =>
+        Http.PostAsJsonAsync("api/speech", new { voiceId, text, language, allowExternal });
 
     public async Task<JsonNode> WaitUntilFinishedAsync(string jobId)
     {
