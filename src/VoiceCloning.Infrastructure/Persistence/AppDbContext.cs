@@ -18,6 +18,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<User> Users => Set<User>();
     public DbSet<Voice> Voices => Set<Voice>();
     public DbSet<SpeechJob> SpeechJobs => Set<SpeechJob>();
+    public DbSet<Project> Projects => Set<Project>();
+    public DbSet<ProjectText> ProjectTexts => Set<ProjectText>();
     public DbSet<Wallet> Wallets => Set<Wallet>();
     public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
     public DbSet<PaymentOrder> PaymentOrders => Set<PaymentOrder>();

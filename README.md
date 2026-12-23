@@ -55,6 +55,12 @@ separate service.
 
 The database is the source of truth. If a message or a worker is lost, the recovery pass publishes the job again.
 
+## Projects
+
+Recordings belong to projects. Everybody has one called `Default`, and it is used when a request names no project. Other
+apps send texts to `POST /api/projects/{id}/texts`. They wait there, can be changed and merged, and cost nothing until
+`POST /api/projects/{id}/texts/voice` turns them into recordings.
+
 ## Settings
 
 Set through environment variables, `__` separates the levels.

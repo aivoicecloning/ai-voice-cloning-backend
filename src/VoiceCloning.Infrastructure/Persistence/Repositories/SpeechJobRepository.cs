@@ -10,15 +10,22 @@ internal sealed class SpeechJobRepository(AppDbContext db) : ISpeechJobRepositor
     public Task<SpeechJob?> FindAsync(Guid id, CancellationToken ct) =>
         db.SpeechJobs.FirstOrDefaultAsync(j => j.Id == id, ct);
 
-    public async Task<Page<SpeechJob>> ListAsync(Guid userId, int skip, int take, CancellationToken ct)
+    public async Task<Page<SpeechJob>> ListAsync(
+        Guid userId, Guid? projectId, int skip, int take, CancellationToken ct)
     {
-        var owned = db.SpeechJobs.AsNoTracking().Where(j => j.UserId == userId);
+        var owned = db.SpeechJobs
+            .AsNoTracking()
+            .Where(j => j.UserId == userId)
+            .Where(j => db.Projects.Any(p => p.Id == j.ProjectId && (projectId == null ? p.IsDefault : p.Id == projectId)));
         var items = await owned.OrderByDescending(j => j.CreatedAt).Skip(skip).Take(take).ToListAsync(ct);
         return new Page<SpeechJob>(items, await owned.CountAsync(ct));
     }
 
     public async Task<IReadOnlyList<SpeechJob>> ListAllAsync(Guid userId, CancellationToken ct) =>
         await db.SpeechJobs.Where(j => j.UserId == userId).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<SpeechJob>> ListByProjectAsync(Guid projectId, CancellationToken ct) =>
+        await db.SpeechJobs.Where(j => j.ProjectId == projectId).ToListAsync(ct);
 
     public Task<int> CountActiveAsync(Guid userId, CancellationToken ct) =>
         db.SpeechJobs.CountAsync(

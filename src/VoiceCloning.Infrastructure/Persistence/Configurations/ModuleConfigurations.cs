@@ -47,7 +47,33 @@ internal sealed class SpeechJobConfiguration : IEntityTypeConfiguration<SpeechJo
         builder.Property(j => j.ErrorCode).HasMaxLength(50);
         builder.Property<uint>("Version").IsRowVersion();
         builder.HasIndex(j => new { j.UserId, j.CreatedAt });
+        builder.HasIndex(j => new { j.ProjectId, j.CreatedAt });
+        // Recordings have files, so they are deleted one by one before their project.
+        builder.HasOne<Project>().WithMany().HasForeignKey(j => j.ProjectId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(j => new { j.Status, j.UpdatedAt });
+    }
+}
+
+internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
+{
+    public void Configure(EntityTypeBuilder<Project> builder)
+    {
+        builder.ToTable("projects", "speech");
+        builder.Property(p => p.Name).HasMaxLength(60);
+        builder.HasIndex(p => p.UserId, "IX_projects_UserId_Default").IsUnique().HasFilter("\"IsDefault\"");
+        builder.HasIndex(p => new { p.UserId, p.CreatedAt });
+    }
+}
+
+internal sealed class ProjectTextConfiguration : IEntityTypeConfiguration<ProjectText>
+{
+    public void Configure(EntityTypeBuilder<ProjectText> builder)
+    {
+        builder.ToTable("project_texts", "speech");
+        // Without it a text merged in one tab and voiced in another would be lost or voiced with old words.
+        builder.Property<uint>("Version").IsRowVersion();
+        builder.HasIndex(t => new { t.ProjectId, t.CreatedAt });
+        builder.HasOne<Project>().WithMany().HasForeignKey(t => t.ProjectId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

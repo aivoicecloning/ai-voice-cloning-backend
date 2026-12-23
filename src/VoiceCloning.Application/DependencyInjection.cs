@@ -21,6 +21,7 @@ public static class DependencyInjection
             .AddScoped<WalletService>()
             .AddScoped<OrderService>()
             .AddScoped<SpeechService>()
+            .AddScoped<ProjectService>()
             .AddScoped<SpeechJobProcessor>()
             .AddScoped<SpeechJobRecovery>()
             .AddScoped<AnalyticsService>();

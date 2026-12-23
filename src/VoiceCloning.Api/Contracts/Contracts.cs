@@ -24,15 +24,34 @@ public sealed class CreateVoiceRequest
 }
 
 public sealed record CreateSpeechRequest(
-    Guid VoiceId, [Required] string Text, string? Language, bool AllowExternal);
+    Guid VoiceId, [Required] string Text, string? Language, bool AllowExternal, Guid? ProjectId);
 
 public sealed record SpeechResponse(
-    Guid Id, string VoiceName, string Text, string? TranslatedText, string Language, SpeechJobStatus Status, int Cost,
-    bool UsedFallback, string? ErrorCode, DateTimeOffset CreatedAt)
+    Guid Id, Guid ProjectId, string VoiceName, string Text, string? TranslatedText, string Language,
+    SpeechJobStatus Status, int Cost, bool UsedFallback, string? ErrorCode, DateTimeOffset CreatedAt)
 {
     public static SpeechResponse From(SpeechJob job) => new(
-        job.Id, job.VoiceName, job.Text, job.TranslatedText, job.Language, job.Status, job.Cost, job.UsedFallback,
-        job.ErrorCode, job.CreatedAt);
+        job.Id, job.ProjectId, job.VoiceName, job.Text, job.TranslatedText, job.Language, job.Status, job.Cost,
+        job.UsedFallback, job.ErrorCode, job.CreatedAt);
+}
+
+public sealed record ProjectNameRequest([Required] string Name);
+
+public sealed record ProjectResponse(Guid Id, string Name, bool IsDefault)
+{
+    public static ProjectResponse From(Project project) => new(project.Id, project.Name, project.IsDefault);
+}
+
+public sealed record TextRequest([Required] string Text);
+
+public sealed record MergeTextsRequest([Required] IReadOnlyList<Guid> TextIds);
+
+public sealed record VoiceTextsRequest(
+    [Required] IReadOnlyList<Guid> TextIds, Guid VoiceId, string? Language, bool AllowExternal);
+
+public sealed record ProjectTextResponse(Guid Id, string Text, DateTimeOffset CreatedAt)
+{
+    public static ProjectTextResponse From(ProjectText text) => new(text.Id, text.Text, text.CreatedAt);
 }
 
 public sealed record CreateOrderRequest([Required] string PackageId, [Required] string ReturnPath);

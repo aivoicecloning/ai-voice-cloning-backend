@@ -52,6 +52,7 @@ public static class DependencyInjection
             .AddScoped<IUserRepository, UserRepository>()
             .AddScoped<IVoiceRepository, VoiceRepository>()
             .AddScoped<ISpeechJobRepository, SpeechJobRepository>()
+            .AddScoped<IProjectRepository, ProjectRepository>()
             .AddScoped<IWalletRepository, WalletRepository>()
             .AddScoped<IPaymentOrderRepository, PaymentOrderRepository>()
             .AddScoped<IAnalyticsRepository, AnalyticsRepository>()

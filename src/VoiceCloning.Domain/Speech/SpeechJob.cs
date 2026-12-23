@@ -6,6 +6,7 @@ public sealed class SpeechJob
 
     public Guid Id { get; private set; }
     public Guid UserId { get; private set; }
+    public Guid ProjectId { get; private set; }
     public Guid VoiceId { get; private set; }
 
     /// <summary>Copied from the voice so that history stays readable after the voice is deleted.</summary>
@@ -33,12 +34,13 @@ public sealed class SpeechJob
     public bool IsFinished => Status is SpeechJobStatus.Completed or SpeechJobStatus.Failed;
 
     public static SpeechJob Create(
-        Guid userId, Guid voiceId, string voiceName, string text, string language, bool translate, bool allowExternal,
-        int cost, DateTimeOffset now) =>
+        Guid userId, Guid projectId, Guid voiceId, string voiceName, string text, string language, bool translate,
+        bool allowExternal, int cost, DateTimeOffset now) =>
         new()
         {
             Id = Guid.CreateVersion7(),
             UserId = userId,
+            ProjectId = projectId,
             VoiceId = voiceId,
             VoiceName = voiceName,
             Text = text,

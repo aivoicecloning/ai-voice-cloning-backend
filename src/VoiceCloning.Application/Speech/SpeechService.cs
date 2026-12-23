@@ -9,11 +9,13 @@ using VoiceCloning.Domain.Speech;
 namespace VoiceCloning.Application.Speech;
 
 /// <param name="Language">Language to speak in; null keeps the language of the voice and skips translation.</param>
-public sealed record CreateSpeechCommand(Guid VoiceId, string Text, string? Language, bool AllowExternal);
+/// <param name="ProjectId">Null means the default project.</param>
+public sealed record CreateSpeechCommand(
+    Guid VoiceId, string Text, string? Language, bool AllowExternal, Guid? ProjectId);
 
 public sealed class SpeechService(
-    ISpeechJobRepository jobs, VoiceService voices, WalletService wallet, LanguageCatalog languages, ISpeechQueue queue,
-    IFileStorage files, IUnitOfWork unitOfWork, IOptions<SpeechOptions> options, TimeProvider clock,
+    ISpeechJobRepository jobs, IProjectRepository projects, VoiceService voices, WalletService wallet, LanguageCatalog languages,
+    ISpeechQueue queue, IFileStorage files, IUnitOfWork unitOfWork, IOptions<SpeechOptions> options, TimeProvider clock,
     ILogger<SpeechService> logger)
 {
     private const int MaxPageSize = 50;
@@ -22,12 +24,30 @@ public sealed class SpeechService(
 
     public async Task<SpeechJob> CreateAsync(Guid userId, CreateSpeechCommand command, CancellationToken ct)
     {
-        var text = command.Text.Trim();
-        await ValidateAsync(userId, text, command.Language, ct);
+        await RequireFreeSlotAsync(userId, ct);
+        return await OrderAsync(userId, command, ct);
+    }
+
+    public async Task RequireFreeSlotAsync(Guid userId, CancellationToken ct)
+    {
+        if (await jobs.CountActiveAsync(userId, ct) >= options.Value.MaxActiveJobs)
+        {
+            throw new AppException(ErrorKind.Conflict, "too_many_active_jobs", "Wait for the current recordings.");
+        }
+    }
+
+    /// <summary>Orders a recording without looking at how many are already being made.</summary>
+    public async Task<SpeechJob> OrderAsync(Guid userId, CreateSpeechCommand command, CancellationToken ct)
+    {
+        var text = ValidateText(command.Text);
+        await ValidateLanguageAsync(command.Language, ct);
+        var project = command.ProjectId is { } projectId
+            ? await projects.FindAsync(projectId, userId, ct) ?? throw AppException.NotFound("Project")
+            : await projects.GetDefaultAsync(userId, clock.GetUtcNow(), ct);
 
         var voice = await voices.GetAvailableAsync(command.VoiceId, userId, ct);
         var job = SpeechJob.Create(
-            userId, voice.Id, voice.Name, text, command.Language ?? voice.Language,
+            userId, project.Id, voice.Id, voice.Name, text, command.Language ?? voice.Language,
             translate: command.Language is not null, command.AllowExternal, cost: text.Length, clock.GetUtcNow());
 
         if (!await wallet.TryChargeAsync(userId, job.Id, job.Cost, ct))
@@ -40,8 +60,25 @@ public sealed class SpeechService(
         return job;
     }
 
-    public Task<Page<SpeechJob>> ListAsync(Guid userId, int skip, int take, CancellationToken ct) =>
-        jobs.ListAsync(userId, Math.Max(skip, 0), Math.Clamp(take, 1, MaxPageSize), ct);
+    /// <summary>Returns the text as it will be voiced.</summary>
+    public string ValidateText(string text)
+    {
+        var trimmed = text.Trim();
+        if (trimmed.Length == 0)
+        {
+            throw AppException.Validation("text_empty", "Enter some text.");
+        }
+
+        return trimmed.Length <= MaxCharacters
+            ? trimmed
+            : throw AppException.Validation(
+                "text_too_long", $"The text must have at most {MaxCharacters} characters.");
+    }
+
+    /// <param name="projectId">Null means the default project.</param>
+    public Task<Page<SpeechJob>> ListAsync(
+        Guid userId, Guid? projectId, int skip, int take, CancellationToken ct) =>
+        jobs.ListAsync(userId, projectId, Math.Max(skip, 0), Math.Clamp(take, 1, MaxPageSize), ct);
 
     public async Task<SpeechJob> GetAsync(Guid jobId, Guid userId, CancellationToken ct)
     {
@@ -61,12 +98,19 @@ public sealed class SpeechService(
     public async Task DeleteAsync(Guid jobId, Guid userId, CancellationToken ct)
     {
         var job = await GetAsync(jobId, userId, ct);
-        if (!job.IsFinished)
-        {
-            throw new AppException(ErrorKind.Conflict, "job_in_progress", "Wait until the recording is ready.");
-        }
-
+        RequireFinished(job);
         await DeleteAsync(job, ct);
+    }
+
+    /// <summary>Deletes all recordings of a project, or none if one of them is still being made.</summary>
+    public async Task DeleteProjectAsync(Guid projectId, Guid userId, CancellationToken ct)
+    {
+        var owned = (await jobs.ListByProjectAsync(projectId, ct)).Where(job => job.UserId == userId).ToList();
+        owned.ForEach(RequireFinished);
+        foreach (var job in owned)
+        {
+            await DeleteAsync(job, ct);
+        }
     }
 
     public async Task DeleteAllAsync(Guid userId, CancellationToken ct)
@@ -74,6 +118,14 @@ public sealed class SpeechService(
         foreach (var job in await jobs.ListAllAsync(userId, ct))
         {
             await DeleteAsync(job, ct);
+        }
+    }
+
+    private static void RequireFinished(SpeechJob job)
+    {
+        if (!job.IsFinished)
+        {
+            throw new AppException(ErrorKind.Conflict, "job_in_progress", "Wait until the recording is ready.");
         }
     }
 
@@ -88,27 +140,11 @@ public sealed class SpeechService(
         await unitOfWork.SaveChangesAsync(ct);
     }
 
-    private async Task ValidateAsync(Guid userId, string text, string? language, CancellationToken ct)
+    private async Task ValidateLanguageAsync(string? language, CancellationToken ct)
     {
-        if (text.Length == 0)
-        {
-            throw AppException.Validation("text_empty", "Enter some text.");
-        }
-
-        if (text.Length > MaxCharacters)
-        {
-            throw AppException.Validation(
-                "text_too_long", $"The text must have at most {MaxCharacters} characters.");
-        }
-
         if (language is not null && !(await languages.GetAsync(ct)).Contains(language))
         {
             throw AppException.Validation("language_unsupported", "This language is not supported.");
-        }
-
-        if (await jobs.CountActiveAsync(userId, ct) >= options.Value.MaxActiveJobs)
-        {
-            throw new AppException(ErrorKind.Conflict, "too_many_active_jobs", "Wait for the current recordings.");
         }
     }
 
