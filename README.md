@@ -1,7 +1,22 @@
-# Voice cloning backend
+# AI Voice Cloning backend: self-hosted voice cloning API
 
-API and background worker of a voice cloning service: record or upload a voice, type a text, get it spoken in that
-voice, in the original or another language.
+**[Live service: aivoicecloning.dev](https://aivoicecloning.dev)** · [Website repository](https://github.com/aivoicecloning/ai-voice-cloning-frontend) · [Speech engine contract](docs/voice-gateway-contract.md)
+
+The API and background worker behind [AI Voice Cloning](https://aivoicecloning.dev): record or upload a voice, type a
+text, get it spoken in that voice, in the original or another language. Use it to build your own voice cloning tools or a
+voice clone generator on .NET, PostgreSQL and RabbitMQ.
+
+**The speech model is not included.** The backend works with any engine that implements three HTTP calls, see the
+[contract](docs/voice-gateway-contract.md). Until one is connected, a stub answers with a tone.
+
+## Features
+
+- Voice samples from a recording or a file, checked and converted with ffmpeg
+- Text to speech in a cloned voice, with translation before synthesis
+- 62 ready voices in 30 languages
+- A job queue with repeats, recovery after failures and return of tokens
+- Google sign-in, token packages and visit statistics without third-party counters
+- Consent to clone a voice, and deletion of voices, recordings and the whole account
 
 ## Run
 
