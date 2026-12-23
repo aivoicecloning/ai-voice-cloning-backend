@@ -15,7 +15,7 @@ public sealed class MigrationTests : IAsyncLifetime
     public Task DisposeAsync() => _database.DisposeAsync().AsTask();
 
     [Fact]
-    public async Task Old_recordings_move_to_the_default_project_of_their_owner()
+    public async Task Old_recordings_move_to_the_default_project_of_their_owner_and_get_a_text()
     {
         await using var db = new AppDbContext(
             new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(_database.GetConnectionString()).Options);
@@ -40,5 +40,10 @@ public sealed class MigrationTests : IAsyncLifetime
         var jobs = await db.SpeechJobs.ToListAsync();
         Assert.Equal(3, jobs.Count);
         Assert.All(jobs, j => Assert.Equal(projects.Single(p => p.UserId == j.UserId).Id, j.ProjectId));
+        // Two recordings of the first owner have the same words.
+        var texts = await db.ProjectTexts.ToListAsync();
+        Assert.Equal(2, texts.Count);
+        Assert.All(texts, t => Assert.NotNull(t.VoicedAt));
+        Assert.All(jobs, j => Assert.Equal(j.ProjectId, texts.Single(t => t.Id == j.TextId).ProjectId));
     }
 }

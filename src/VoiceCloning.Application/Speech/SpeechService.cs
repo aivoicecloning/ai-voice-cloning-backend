@@ -10,8 +10,11 @@ namespace VoiceCloning.Application.Speech;
 
 /// <param name="Language">Language to speak in; null keeps the language of the voice and skips translation.</param>
 /// <param name="ProjectId">Null means the default project.</param>
+/// <param name="TextId">
+/// The text of the project to voice, which gets the new words. Null means the text with the same words, or a new one.
+/// </param>
 public sealed record CreateSpeechCommand(
-    Guid VoiceId, string Text, string? Language, bool AllowExternal, Guid? ProjectId);
+    Guid VoiceId, string Text, string? Language, bool AllowExternal, Guid? ProjectId, Guid? TextId = null);
 
 public sealed class SpeechService(
     ISpeechJobRepository jobs, IProjectRepository projects, VoiceService voices, WalletService wallet, LanguageCatalog languages,
@@ -25,7 +28,14 @@ public sealed class SpeechService(
     public async Task<SpeechJob> CreateAsync(Guid userId, CreateSpeechCommand command, CancellationToken ct)
     {
         await RequireFreeSlotAsync(userId, ct);
-        return await OrderAsync(userId, command, ct);
+        try
+        {
+            return await OrderAsync(userId, command, ct);
+        }
+        catch (ConcurrentUpdateException)
+        {
+            throw new AppException(ErrorKind.Conflict, "too_many_active_jobs", "The text is being voiced or changed.");
+        }
     }
 
     public async Task RequireFreeSlotAsync(Guid userId, CancellationToken ct)
@@ -39,16 +49,17 @@ public sealed class SpeechService(
     /// <summary>Orders a recording without looking at how many are already being made.</summary>
     public async Task<SpeechJob> OrderAsync(Guid userId, CreateSpeechCommand command, CancellationToken ct)
     {
-        var text = ValidateText(command.Text);
+        var words = ValidateText(command.Text);
         await ValidateLanguageAsync(command.Language, ct);
         var project = command.ProjectId is { } projectId
             ? await projects.FindAsync(projectId, userId, ct) ?? throw AppException.NotFound("Project")
             : await projects.GetDefaultAsync(userId, clock.GetUtcNow(), ct);
 
         var voice = await voices.GetAvailableAsync(command.VoiceId, userId, ct);
+        var text = await TakeTextAsync(project.Id, command.TextId, words, ct);
         var job = SpeechJob.Create(
-            userId, project.Id, voice.Id, voice.Name, text, command.Language ?? voice.Language,
-            translate: command.Language is not null, command.AllowExternal, cost: text.Length, clock.GetUtcNow());
+            userId, text, voice.Id, voice.Name, command.Language ?? voice.Language,
+            translate: command.Language is not null, command.AllowExternal, cost: words.Length, clock.GetUtcNow());
 
         if (!await wallet.TryChargeAsync(userId, job.Id, job.Cost, ct))
         {
@@ -58,6 +69,23 @@ public sealed class SpeechService(
         await SaveOrRefundAsync(job, ct);
         await PublishAsync(job.Id, ct);
         return job;
+    }
+
+    /// <summary>Nothing is saved here: the text and its recording are saved together.</summary>
+    private async Task<ProjectText> TakeTextAsync(Guid projectId, Guid? textId, string words, CancellationToken ct)
+    {
+        var text = textId is { } id
+            ? await projects.FindTextAsync(projectId, id, ct) ?? throw AppException.NotFound("Text")
+            : await projects.FindTextAsync(projectId, words, ct);
+        if (text is null)
+        {
+            text = ProjectText.Create(projectId, words, clock.GetUtcNow());
+            projects.AddText(text);
+        }
+
+        text.Change(words);
+        text.MarkVoiced(clock.GetUtcNow());
+        return text;
     }
 
     /// <summary>Returns the text as it will be voiced.</summary>
@@ -75,10 +103,10 @@ public sealed class SpeechService(
                 "text_too_long", $"The text must have at most {MaxCharacters} characters.");
     }
 
-    /// <param name="projectId">Null means the default project.</param>
+    /// <param name="projectId">Null means the default project, unless a text is given.</param>
     public Task<Page<SpeechJob>> ListAsync(
-        Guid userId, Guid? projectId, int skip, int take, CancellationToken ct) =>
-        jobs.ListAsync(userId, projectId, Math.Max(skip, 0), Math.Clamp(take, 1, MaxPageSize), ct);
+        Guid userId, Guid? projectId, Guid? textId, int skip, int take, CancellationToken ct) =>
+        jobs.ListAsync(userId, projectId, textId, Math.Max(skip, 0), Math.Clamp(take, 1, MaxPageSize), ct);
 
     public async Task<SpeechJob> GetAsync(Guid jobId, Guid userId, CancellationToken ct)
     {
@@ -103,13 +131,29 @@ public sealed class SpeechService(
     }
 
     /// <summary>Deletes all recordings of a project, or none if one of them is still being made.</summary>
-    public async Task DeleteProjectAsync(Guid projectId, Guid userId, CancellationToken ct)
+    public async Task DeleteProjectAsync(Guid projectId, CancellationToken ct) =>
+        await DeleteFinishedAsync(await jobs.ListByProjectAsync(projectId, ct), ct);
+
+    /// <summary>Deletes all recordings of a text, or none if one of them is still being made.</summary>
+    public async Task DeleteTextAsync(Guid textId, CancellationToken ct) =>
+        await DeleteFinishedAsync(await jobs.ListByTextsAsync([textId], ct), ct);
+
+    /// <summary>
+    /// Gives the recordings of the texts to another text. Saved by the caller. A recording that is being made must not
+    /// be touched: its worker would not be able to save the result.
+    /// </summary>
+    public async Task MoveAsync(IReadOnlyCollection<Guid> textIds, ProjectText target, CancellationToken ct)
     {
-        var owned = (await jobs.ListByProjectAsync(projectId, ct)).Where(job => job.UserId == userId).ToList();
-        owned.ForEach(RequireFinished);
-        foreach (var job in owned)
+        var moved = await jobs.ListByTextsAsync(textIds, ct);
+        RequireFinished(moved);
+        foreach (var job in moved)
         {
-            await DeleteAsync(job, ct);
+            job.MoveTo(target);
+        }
+
+        if (moved.Count > 0)
+        {
+            target.MarkVoiced(clock.GetUtcNow());
         }
     }
 
@@ -118,6 +162,23 @@ public sealed class SpeechService(
         foreach (var job in await jobs.ListAllAsync(userId, ct))
         {
             await DeleteAsync(job, ct);
+        }
+    }
+
+    private async Task DeleteFinishedAsync(IReadOnlyList<SpeechJob> owned, CancellationToken ct)
+    {
+        RequireFinished(owned);
+        foreach (var job in owned)
+        {
+            await DeleteAsync(job, ct);
+        }
+    }
+
+    private static void RequireFinished(IReadOnlyList<SpeechJob> owned)
+    {
+        foreach (var job in owned)
+        {
+            RequireFinished(job);
         }
     }
 

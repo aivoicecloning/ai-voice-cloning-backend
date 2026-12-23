@@ -57,7 +57,7 @@ public sealed class ProjectsController(ProjectService projects, CurrentUser curr
         return ProjectTextResponse.From(await projects.ChangeTextAsync(id, textId, user.Id, request.Text, ct));
     }
 
-    /// <summary>Joins several texts into one, in the order they were added.</summary>
+    /// <summary>Joins several texts into one, in the order they were added. It keeps the recordings of all of them.</summary>
     [HttpPost("{id:guid}/texts/merge")]
     public async Task<ProjectTextResponse> MergeTexts(Guid id, MergeTextsRequest request, CancellationToken ct)
     {
@@ -65,7 +65,7 @@ public sealed class ProjectsController(ProjectService projects, CurrentUser curr
         return ProjectTextResponse.From(await projects.MergeTextsAsync(id, user.Id, request.TextIds, ct));
     }
 
-    /// <summary>Makes a recording of every text. The texts leave the list and become recordings.</summary>
+    /// <summary>Makes a recording of every text.</summary>
     [HttpPost("{id:guid}/texts/voice")]
     [EnableRateLimiting(Policies.Expensive)]
     public async Task<IEnumerable<SpeechResponse>> VoiceTexts(
@@ -73,15 +73,19 @@ public sealed class ProjectsController(ProjectService projects, CurrentUser curr
     {
         var user = await currentUser.GetSignedInAsync(ct);
         var command = new VoiceTextsCommand(
-            request.TextIds, request.VoiceId, request.Language, request.AllowExternal);
+            request.TextIds, request.VoiceId, request.Language, request.AllowExternal, request.Again);
         return (await projects.VoiceTextsAsync(id, user.Id, command, ct)).Select(SpeechResponse.From);
     }
 
+    /// <summary>Returns the texts that wait to be voiced, or all of them.</summary>
     [HttpGet("{id:guid}/texts")]
-    public async Task<IEnumerable<ProjectTextResponse>> Texts(Guid id, CancellationToken ct)
+    public async Task<IEnumerable<TextWithRecordingsResponse>> Texts(Guid id, CancellationToken ct, bool all = false)
     {
         var user = await currentUser.GetSignedInAsync(ct);
-        return (await projects.ListTextsAsync(id, user.Id, ct)).Select(ProjectTextResponse.From);
+        var texts = all
+            ? await projects.ListTextsAsync(id, user.Id, ct)
+            : await projects.ListWaitingTextsAsync(id, user.Id, ct);
+        return texts.Select(TextWithRecordingsResponse.From);
     }
 
     [HttpDelete("{id:guid}/texts/{textId:guid}")]

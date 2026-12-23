@@ -11,12 +11,14 @@ internal sealed class SpeechJobRepository(AppDbContext db) : ISpeechJobRepositor
         db.SpeechJobs.FirstOrDefaultAsync(j => j.Id == id, ct);
 
     public async Task<Page<SpeechJob>> ListAsync(
-        Guid userId, Guid? projectId, int skip, int take, CancellationToken ct)
+        Guid userId, Guid? projectId, Guid? textId, int skip, int take, CancellationToken ct)
     {
         var owned = db.SpeechJobs
             .AsNoTracking()
             .Where(j => j.UserId == userId)
-            .Where(j => db.Projects.Any(p => p.Id == j.ProjectId && (projectId == null ? p.IsDefault : p.Id == projectId)));
+            .Where(j => textId != null
+                ? j.TextId == textId
+                : db.Projects.Any(p => p.Id == j.ProjectId && (projectId == null ? p.IsDefault : p.Id == projectId)));
         var items = await owned.OrderByDescending(j => j.CreatedAt).Skip(skip).Take(take).ToListAsync(ct);
         return new Page<SpeechJob>(items, await owned.CountAsync(ct));
     }
@@ -26,6 +28,17 @@ internal sealed class SpeechJobRepository(AppDbContext db) : ISpeechJobRepositor
 
     public async Task<IReadOnlyList<SpeechJob>> ListByProjectAsync(Guid projectId, CancellationToken ct) =>
         await db.SpeechJobs.Where(j => j.ProjectId == projectId).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<SpeechJob>> ListByTextsAsync(
+        IReadOnlyCollection<Guid> textIds, CancellationToken ct) =>
+        await db.SpeechJobs.Where(j => textIds.Contains(j.TextId)).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<SpeechJobSummary>> ListSummariesAsync(Guid projectId, CancellationToken ct) =>
+        await db.SpeechJobs
+            .Where(j => j.ProjectId == projectId)
+            .OrderBy(j => j.CreatedAt)
+            .Select(j => new SpeechJobSummary(j.Id, j.TextId, j.VoiceName, j.Language, j.Status, j.CreatedAt))
+            .ToListAsync(ct);
 
     public Task<int> CountActiveAsync(Guid userId, CancellationToken ct) =>
         db.SpeechJobs.CountAsync(

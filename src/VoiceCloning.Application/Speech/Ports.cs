@@ -6,9 +6,14 @@ namespace VoiceCloning.Application.Speech;
 public interface ISpeechJobRepository
 {
     Task<SpeechJob?> FindAsync(Guid id, CancellationToken ct);
-    Task<Page<SpeechJob>> ListAsync(Guid userId, Guid? projectId, int skip, int take, CancellationToken ct);
+    Task<Page<SpeechJob>> ListAsync(
+        Guid userId, Guid? projectId, Guid? textId, int skip, int take, CancellationToken ct);
     Task<IReadOnlyList<SpeechJob>> ListAllAsync(Guid userId, CancellationToken ct);
     Task<IReadOnlyList<SpeechJob>> ListByProjectAsync(Guid projectId, CancellationToken ct);
+    Task<IReadOnlyList<SpeechJob>> ListByTextsAsync(IReadOnlyCollection<Guid> textIds, CancellationToken ct);
+
+    /// <summary>The recordings of a project without their words, oldest first.</summary>
+    Task<IReadOnlyList<SpeechJobSummary>> ListSummariesAsync(Guid projectId, CancellationToken ct);
     Task<int> CountActiveAsync(Guid userId, CancellationToken ct);
 
     /// <summary>Jobs left in the given state since before the moment, oldest first.</summary>
@@ -18,6 +23,10 @@ public interface ISpeechJobRepository
     void Add(SpeechJob job);
     void Remove(SpeechJob job);
 }
+
+/// <summary>Enough to show a recording in a list.</summary>
+public sealed record SpeechJobSummary(
+    Guid Id, Guid TextId, string VoiceName, string Language, SpeechJobStatus Status, DateTimeOffset CreatedAt);
 
 public interface IProjectRepository
 {
@@ -36,6 +45,10 @@ public interface IProjectRepository
 
     /// <summary>In the order they were added.</summary>
     Task<IReadOnlyList<ProjectText>> ListTextsAsync(Guid projectId, CancellationToken ct);
+    Task<ProjectText?> FindTextAsync(Guid projectId, Guid textId, CancellationToken ct);
+
+    /// <summary>The latest text with exactly these words.</summary>
+    Task<ProjectText?> FindTextAsync(Guid projectId, string text, CancellationToken ct);
     void AddText(ProjectText text);
     void RemoveText(ProjectText text);
 }

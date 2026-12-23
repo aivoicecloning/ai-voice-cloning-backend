@@ -241,6 +241,9 @@ namespace VoiceCloning.Infrastructure.Persistence.Migrations
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
+                    b.Property<DateTimeOffset?>("VoicedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ProjectId", "CreatedAt");
@@ -295,6 +298,9 @@ namespace VoiceCloning.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<Guid>("TextId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("Translate")
                         .HasColumnType("boolean");
 
@@ -325,6 +331,8 @@ namespace VoiceCloning.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(60)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TextId");
 
                     b.HasIndex("ProjectId", "CreatedAt");
 
@@ -390,6 +398,12 @@ namespace VoiceCloning.Infrastructure.Persistence.Migrations
                     b.HasOne("VoiceCloning.Domain.Speech.Project", null)
                         .WithMany()
                         .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("VoiceCloning.Domain.Speech.ProjectText", null)
+                        .WithMany()
+                        .HasForeignKey("TextId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

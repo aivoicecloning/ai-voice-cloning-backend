@@ -65,7 +65,8 @@ The database is the source of truth. If a message or a worker is lost, the recov
 
 Recordings belong to projects. Everybody has one called `Default`, and it is used when a request names no project. Other
 apps send texts to `POST /api/projects/{id}/texts`. They wait there, can be changed and merged, and cost nothing until
-`POST /api/projects/{id}/texts/voice` turns them into recordings.
+`POST /api/projects/{id}/texts/voice` voices them. A text can be voiced many times and keeps all its recordings, also
+after a merge. `GET /api/projects/{id}/texts` returns the waiting texts, with `?all=true` all texts and their recordings.
 
 ## Settings
 

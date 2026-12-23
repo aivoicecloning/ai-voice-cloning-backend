@@ -7,11 +7,13 @@ public sealed class SpeechJob
     public Guid Id { get; private set; }
     public Guid UserId { get; private set; }
     public Guid ProjectId { get; private set; }
+    public Guid TextId { get; private set; }
     public Guid VoiceId { get; private set; }
 
     /// <summary>Copied from the voice so that history stays readable after the voice is deleted.</summary>
     public string VoiceName { get; private set; } = "";
 
+    /// <summary>What was voiced. The text of the project can be changed later.</summary>
     public string Text { get; private set; } = "";
     public string Language { get; private set; } = "";
     public bool Translate { get; private set; }
@@ -34,16 +36,17 @@ public sealed class SpeechJob
     public bool IsFinished => Status is SpeechJobStatus.Completed or SpeechJobStatus.Failed;
 
     public static SpeechJob Create(
-        Guid userId, Guid projectId, Guid voiceId, string voiceName, string text, string language, bool translate,
-        bool allowExternal, int cost, DateTimeOffset now) =>
+        Guid userId, ProjectText text, Guid voiceId, string voiceName, string language, bool translate, bool allowExternal,
+        int cost, DateTimeOffset now) =>
         new()
         {
             Id = Guid.CreateVersion7(),
             UserId = userId,
-            ProjectId = projectId,
+            ProjectId = text.ProjectId,
+            TextId = text.Id,
             VoiceId = voiceId,
             VoiceName = voiceName,
-            Text = text,
+            Text = text.Text,
             Language = language,
             Translate = translate,
             AllowExternal = allowExternal,
@@ -52,6 +55,9 @@ public sealed class SpeechJob
             CreatedAt = now,
             UpdatedAt = now,
         };
+
+    /// <summary>The texts were merged.</summary>
+    public void MoveTo(ProjectText text) => TextId = text.Id;
 
     public void Start(DateTimeOffset now)
     {

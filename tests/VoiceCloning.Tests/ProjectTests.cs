@@ -135,6 +135,75 @@ public sealed class ProjectTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task A_text_keeps_all_its_recordings()
+    {
+        await _client.SignInAsync();
+        var projectId = await CreateAsync("Podcast");
+        var voiceId = await _client.CreateVoiceAsync();
+        var waitingId = await AddTextAsync(projectId, "Waits");
+
+        var first = await SpeakAsync(new { voiceId, text = "Hello", allowExternal = false, projectId });
+        var textId = first["textId"]!.GetValue<string>();
+        // The same words belong to the same text, and a changed text stays the same one when it is named.
+        Assert.Equal(textId, (await SpeakAsync(new { voiceId, text = " Hello ", allowExternal = false, projectId }))
+            ["textId"]!.GetValue<string>());
+        await SpeakAsync(new { voiceId, text = "Hello again", allowExternal = false, projectId, textId });
+
+        var texts = await AllTextsAsync(projectId);
+        Assert.Equal([waitingId, textId], texts.Select(IdOf));
+        Assert.Equal("Hello again", texts[1]!["text"]!.GetValue<string>());
+        Assert.Empty(texts[0]!["recordings"]!.AsArray());
+        Assert.Equal(3, texts[1]!["recordings"]!.AsArray().Count);
+        Assert.Equal(["Hello again", "Hello", "Hello"], await TextsOfAsync($"api/speech?textId={textId}"));
+        Assert.Equal(["Waits"], await SavedAsync(projectId));
+    }
+
+    [Fact]
+    public async Task Merged_texts_keep_the_recordings_of_all()
+    {
+        await _client.SignInAsync();
+        var projectId = await CreateAsync("Podcast");
+        var voiceId = await _client.CreateVoiceAsync();
+        var path = $"api/projects/{projectId}/texts";
+        List<string> textIds = [];
+        foreach (var text in (string[])["First", "Second"])
+        {
+            textIds.Add((await SpeakAsync(new { voiceId, text, allowExternal = false, projectId }))
+                ["textId"]!.GetValue<string>());
+        }
+
+        textIds.Add(await AddTextAsync(projectId, "Third"));
+        await ApiClient.ReadAsync(await _client.Http.PostAsJsonAsync($"{path}/merge", new { textIds }));
+
+        var merged = Assert.Single(await AllTextsAsync(projectId))!;
+        Assert.Equal(textIds[0], IdOf(merged));
+        Assert.Equal("First\n\nSecond\n\nThird", merged["text"]!.GetValue<string>());
+        Assert.Equal(["Second", "First"], await TextsOfAsync($"api/speech?textId={textIds[0]}"));
+
+        // Deleting the text deletes its recordings.
+        var recordingId = IdOf(merged["recordings"]![0]);
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.Http.DeleteAsync($"{path}/{textIds[0]}")).StatusCode);
+        await ApiClient.AssertErrorAsync(await _client.Http.GetAsync($"api/speech/{recordingId}"), 404, "not_found");
+    }
+
+    [Fact]
+    public async Task Voiced_texts_are_voiced_again_only_on_request()
+    {
+        await _client.SignInAsync();
+        var projectId = await CreateAsync("Podcast");
+        var voiceId = await _client.CreateVoiceAsync();
+        var textId = await AddTextAsync(projectId, "Hello");
+        await ApiClient.ReadAsync(await VoiceAsync(projectId, voiceId, textId));
+
+        await ApiClient.AssertErrorAsync(await VoiceAsync(projectId, voiceId, textId), 404, "not_found");
+        await ApiClient.ReadAsync(await _client.Http.PostAsJsonAsync(
+            $"api/projects/{projectId}/texts/voice",
+            new { textIds = new[] { textId }, voiceId, allowExternal = false, again = true }));
+
+        Assert.Equal(2, (await TextsOfAsync($"api/speech?textId={textId}")).Length);
+    }
+
+    [Fact]
     public async Task Nothing_is_voiced_when_tokens_are_not_enough_for_all()
     {
         await _client.SignInAsync();
@@ -175,6 +244,14 @@ public sealed class ProjectTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var path = $"api/projects/{projectId}";
 
         await ApiClient.AssertErrorAsync(await stranger.Http.GetAsync($"{path}/texts"), 404, "not_found");
+        var secretId = await AddTextAsync(projectId, "Secret");
+        await ApiClient.AssertErrorAsync(
+            await stranger.Http.PostAsJsonAsync("api/speech", new
+            {
+                voiceId = await stranger.CreateVoiceAsync(), text = "Hi", allowExternal = false, textId = secretId,
+            }), 404, "not_found");
+        Assert.Empty(await stranger.Http.GetFromJsonAsync<JsonNode>($"api/speech?textId={secretId}") is { } page
+            ? page["items"]!.AsArray() : []);
         await ApiClient.AssertErrorAsync(
             await stranger.Http.PostAsJsonAsync($"{path}/texts", new { text = "Hi" }), 404, "not_found");
         await ApiClient.AssertErrorAsync(await stranger.Http.DeleteAsync(path), 404, "not_found");
@@ -208,6 +285,15 @@ public sealed class ProjectTests(ApiFactory factory) : IClassFixture<ApiFactory>
     private Task<HttpResponseMessage> VoiceAsync(string projectId, string voiceId, params string[] textIds) =>
         _client.Http.PostAsJsonAsync(
             $"api/projects/{projectId}/texts/voice", new { textIds, voiceId, allowExternal = false });
+
+    /// <summary>Waits until the recording is ready.</summary>
+    private async Task<JsonNode> SpeakAsync(object order) => await _client.WaitUntilFinishedAsync(
+        IdOf(await ApiClient.ReadAsync(await _client.Http.PostAsJsonAsync("api/speech", order))));
+
+    private async Task<JsonArray> AllTextsAsync(string projectId) => (await ApiClient.ReadAsync(
+        await _client.Http.GetAsync($"api/projects/{projectId}/texts?all=true"))).AsArray();
+
+    private static string IdOf(JsonNode? node) => node!["id"]!.GetValue<string>();
 
     private async Task<string[]> SavedAsync(string projectId) =>
         [.. (await ApiClient.ReadAsync(await _client.Http.GetAsync($"api/projects/{projectId}/texts"))).AsArray()

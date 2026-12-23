@@ -18,20 +18,22 @@ public sealed class SpeechController(SpeechService speech, CurrentUser currentUs
         var user = await currentUser.GetSignedInAsync(ct);
         var job = await speech.CreateAsync(
             user.Id, new CreateSpeechCommand(
-                request.VoiceId, request.Text, request.Language, request.AllowExternal, request.ProjectId), ct);
+                request.VoiceId, request.Text, request.Language, request.AllowExternal, request.ProjectId,
+                request.TextId), ct);
         return AcceptedAtAction(nameof(Get), new { id = job.Id }, SpeechResponse.From(job));
     }
 
-    /// <summary>Without a project returns the recordings of the default one.</summary>
+    /// <summary>Returns the recordings of a text, of a project or, without both, of the default project.</summary>
     [HttpGet]
-    public async Task<Page<SpeechResponse>> List(CancellationToken ct, Guid? projectId = null, int skip = 0, int take = 20)
+    public async Task<Page<SpeechResponse>> List(
+        CancellationToken ct, Guid? projectId = null, Guid? textId = null, int skip = 0, int take = 20)
     {
         if (currentUser.Id is not { } userId)
         {
             return new Page<SpeechResponse>([], 0);
         }
 
-        var page = await speech.ListAsync(userId, projectId, skip, take, ct);
+        var page = await speech.ListAsync(userId, projectId, textId, skip, take, ct);
         return new Page<SpeechResponse>([.. page.Items.Select(SpeechResponse.From)], page.Total);
     }
 

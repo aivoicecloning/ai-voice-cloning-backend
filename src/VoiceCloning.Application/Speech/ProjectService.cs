@@ -5,11 +5,14 @@ using VoiceCloning.Domain.Speech;
 
 namespace VoiceCloning.Application.Speech;
 
+/// <param name="Again">Also voices the texts that already have recordings.</param>
 public sealed record VoiceTextsCommand(
-    IReadOnlyList<Guid> TextIds, Guid VoiceId, string? Language, bool AllowExternal);
+    IReadOnlyList<Guid> TextIds, Guid VoiceId, string? Language, bool AllowExternal, bool Again);
+
+public sealed record TextWithRecordings(ProjectText Text, IReadOnlyList<SpeechJobSummary> Recordings);
 
 public sealed class ProjectService(
-    IProjectRepository projects, SpeechService speech, WalletService wallet, IUnitOfWork unitOfWork,
+    IProjectRepository projects, ISpeechJobRepository jobs, SpeechService speech, WalletService wallet, IUnitOfWork unitOfWork,
     IOptions<SpeechOptions> options, TimeProvider clock)
 {
     private const int MaxNameLength = 60;
@@ -51,7 +54,7 @@ public sealed class ProjectService(
     {
         var project = await GetAsync(id, userId, ct);
         RequireNotDefault(project);
-        await speech.DeleteProjectAsync(project.Id, userId, ct);
+        await speech.DeleteProjectAsync(project.Id, ct);
         projects.Remove(project);
         await unitOfWork.SaveChangesAsync(ct);
     }
@@ -66,8 +69,20 @@ public sealed class ProjectService(
         return saved;
     }
 
-    public async Task<IReadOnlyList<ProjectText>> ListTextsAsync(Guid id, Guid userId, CancellationToken ct) =>
-        await projects.ListTextsAsync((await GetAsync(id, userId, ct)).Id, ct);
+    /// <summary>All texts of the project, with their recordings.</summary>
+    public async Task<IReadOnlyList<TextWithRecordings>> ListTextsAsync(Guid id, Guid userId, CancellationToken ct)
+    {
+        var texts = await GetTextsAsync(id, userId, ct);
+        var recordings = (await jobs.ListSummariesAsync(id, ct)).ToLookup(job => job.TextId);
+        return [.. texts.Select(text => new TextWithRecordings(text, [.. recordings[text.Id]]))];
+    }
+
+    /// <summary>The texts that have never been voiced.</summary>
+    public async Task<IReadOnlyList<TextWithRecordings>> ListWaitingTextsAsync(
+        Guid id, Guid userId, CancellationToken ct) =>
+        [.. (await GetTextsAsync(id, userId, ct))
+            .Where(text => text.VoicedAt is null)
+            .Select(text => new TextWithRecordings(text, []))];
 
     public async Task<ProjectText> ChangeTextAsync(
         Guid id, Guid textId, Guid userId, string text, CancellationToken ct)
@@ -78,19 +93,25 @@ public sealed class ProjectService(
         return saved;
     }
 
+    /// <summary>Deletes the text with all its recordings.</summary>
     public async Task DeleteTextAsync(Guid id, Guid textId, Guid userId, CancellationToken ct)
     {
-        projects.RemoveText((await FindTextsAsync(id, userId, [textId], ct))[0]);
+        var text = (await FindTextsAsync(id, userId, [textId], ct))[0];
+        await speech.DeleteTextAsync(textId, ct);
+        projects.RemoveText(text);
         await SaveTextsAsync(ct);
     }
 
-    /// <summary>Joins the texts, in the order they were added, into the first of them.</summary>
+    /// <summary>
+    /// Joins the texts, in the order they were added, into the first of them. It also gets the recordings of the others.
+    /// </summary>
     public async Task<ProjectText> MergeTextsAsync(
         Guid id, Guid userId, IReadOnlyList<Guid> textIds, CancellationToken ct)
     {
         var texts = await FindTextsAsync(id, userId, textIds, ct);
         var first = texts[0];
         first.Change(speech.ValidateText(string.Join(Paragraph, texts.Select(text => text.Text))));
+        await speech.MoveAsync([.. texts.Select(text => text.Id)], first, ct);
         foreach (var text in texts.Skip(1))
         {
             projects.RemoveText(text);
@@ -101,13 +122,18 @@ public sealed class ProjectService(
     }
 
     /// <summary>
-    /// Orders a recording for every text. A voiced text leaves the project in the same transaction that saves its
+    /// Orders a recording for every text. A text is marked as voiced in the same transaction that saves its first
     /// recording, so repeated clicks cannot voice it twice. Nothing starts when the tokens are not enough for all.
     /// </summary>
     public async Task<IReadOnlyList<SpeechJob>> VoiceTextsAsync(
         Guid id, Guid userId, VoiceTextsCommand command, CancellationToken ct)
     {
         var texts = await FindTextsAsync(id, userId, command.TextIds, ct);
+        if (!command.Again && texts.Any(text => text.VoicedAt is not null))
+        {
+            throw AppException.NotFound("Text");
+        }
+
         await speech.RequireFreeSlotAsync(userId, ct);
         if (await wallet.GetBalanceAsync(userId, ct) < texts.Sum(text => text.Text.Length))
         {
@@ -117,9 +143,8 @@ public sealed class ProjectService(
         List<SpeechJob> jobs = [];
         foreach (var text in texts)
         {
-            projects.RemoveText(text);
             var order = new CreateSpeechCommand(
-                command.VoiceId, text.Text, command.Language, command.AllowExternal, id);
+                command.VoiceId, text.Text, command.Language, command.AllowExternal, id, text.Id);
             try
             {
                 jobs.Add(await speech.OrderAsync(userId, order, ct));
@@ -139,6 +164,9 @@ public sealed class ProjectService(
     private async Task<Project> GetAsync(Guid id, Guid userId, CancellationToken ct) =>
         await projects.FindAsync(id, userId, ct) ?? throw AppException.NotFound("Project");
 
+    private async Task<IReadOnlyList<ProjectText>> GetTextsAsync(Guid id, Guid userId, CancellationToken ct) =>
+        await projects.ListTextsAsync((await GetAsync(id, userId, ct)).Id, ct);
+
     /// <summary>Returns the texts in the order they were added.</summary>
     private async Task<IReadOnlyList<ProjectText>> FindTextsAsync(
         Guid id, Guid userId, IReadOnlyList<Guid> textIds, CancellationToken ct)
@@ -150,7 +178,7 @@ public sealed class ProjectService(
                 "text_count_invalid", $"Choose from 1 to {options.Value.MaxTextsAtOnce} texts.");
         }
 
-        var found = (await ListTextsAsync(id, userId, ct)).Where(text => wanted.Contains(text.Id)).ToList();
+        var found = (await GetTextsAsync(id, userId, ct)).Where(text => wanted.Contains(text.Id)).ToList();
         return found.Count == wanted.Count ? found : throw AppException.NotFound("Text");
     }
 

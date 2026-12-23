@@ -51,6 +51,7 @@ internal sealed class SpeechJobConfiguration : IEntityTypeConfiguration<SpeechJo
         builder.HasIndex(j => new { j.ProjectId, j.CreatedAt });
         // Recordings have files, so they are deleted one by one before their project.
         builder.HasOne<Project>().WithMany().HasForeignKey(j => j.ProjectId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ProjectText>().WithMany().HasForeignKey(j => j.TextId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(j => new { j.Status, j.UpdatedAt });
     }
 }

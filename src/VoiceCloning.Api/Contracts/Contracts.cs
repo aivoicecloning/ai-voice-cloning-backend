@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using VoiceCloning.Application.Speech;
 using VoiceCloning.Domain.Speech;
 using VoiceCloning.Domain.Voices;
 
@@ -26,14 +27,14 @@ public sealed class CreateVoiceRequest
 }
 
 public sealed record CreateSpeechRequest(
-    Guid VoiceId, [Required] string Text, string? Language, bool AllowExternal, Guid? ProjectId);
+    Guid VoiceId, [Required] string Text, string? Language, bool AllowExternal, Guid? ProjectId, Guid? TextId);
 
 public sealed record SpeechResponse(
-    Guid Id, Guid ProjectId, string VoiceName, string Text, string? TranslatedText, string Language,
+    Guid Id, Guid ProjectId, Guid TextId, string VoiceName, string Text, string? TranslatedText, string Language,
     SpeechJobStatus Status, int Cost, bool UsedFallback, string? ErrorCode, DateTimeOffset CreatedAt)
 {
     public static SpeechResponse From(SpeechJob job) => new(
-        job.Id, job.ProjectId, job.VoiceName, job.Text, job.TranslatedText, job.Language, job.Status, job.Cost,
+        job.Id, job.ProjectId, job.TextId, job.VoiceName, job.Text, job.TranslatedText, job.Language, job.Status, job.Cost,
         job.UsedFallback, job.ErrorCode, job.CreatedAt);
 }
 
@@ -49,11 +50,22 @@ public sealed record TextRequest([Required] string Text);
 public sealed record MergeTextsRequest([Required] IReadOnlyList<Guid> TextIds);
 
 public sealed record VoiceTextsRequest(
-    [Required] IReadOnlyList<Guid> TextIds, Guid VoiceId, string? Language, bool AllowExternal);
+    [Required] IReadOnlyList<Guid> TextIds, Guid VoiceId, string? Language, bool AllowExternal, bool Again);
 
 public sealed record ProjectTextResponse(Guid Id, string Text, DateTimeOffset CreatedAt)
 {
     public static ProjectTextResponse From(ProjectText text) => new(text.Id, text.Text, text.CreatedAt);
+}
+
+public sealed record TextRecordingResponse(
+    Guid Id, string VoiceName, string Language, SpeechJobStatus Status, DateTimeOffset CreatedAt);
+
+public sealed record TextWithRecordingsResponse(
+    Guid Id, string Text, DateTimeOffset CreatedAt, IEnumerable<TextRecordingResponse> Recordings)
+{
+    public static TextWithRecordingsResponse From(TextWithRecordings item) => new(
+        item.Text.Id, item.Text.Text, item.Text.CreatedAt, item.Recordings.Select(job =>
+            new TextRecordingResponse(job.Id, job.VoiceName, job.Language, job.Status, job.CreatedAt)));
 }
 
 public sealed record CreateOrderRequest([Required] string PackageId, [Required] string ReturnPath);

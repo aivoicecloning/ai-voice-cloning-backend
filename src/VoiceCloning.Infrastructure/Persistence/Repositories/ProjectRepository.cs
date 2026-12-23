@@ -51,6 +51,15 @@ internal sealed class ProjectRepository(AppDbContext db) : IProjectRepository
             .ThenBy(t => t.Id)
             .ToListAsync(ct);
 
+    public Task<ProjectText?> FindTextAsync(Guid projectId, Guid textId, CancellationToken ct) =>
+        db.ProjectTexts.FirstOrDefaultAsync(t => t.Id == textId && t.ProjectId == projectId, ct);
+
+    public Task<ProjectText?> FindTextAsync(Guid projectId, string text, CancellationToken ct) =>
+        db.ProjectTexts
+            .Where(t => t.ProjectId == projectId && t.Text == text)
+            .OrderByDescending(t => t.CreatedAt)
+            .FirstOrDefaultAsync(ct);
+
     public void AddText(ProjectText text) => db.ProjectTexts.Add(text);
 
     public void RemoveText(ProjectText text) => db.ProjectTexts.Remove(text);
