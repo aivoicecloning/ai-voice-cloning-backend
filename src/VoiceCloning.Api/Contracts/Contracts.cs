@@ -52,19 +52,19 @@ public sealed record MergeTextsRequest([Required] IReadOnlyList<Guid> TextIds);
 public sealed record VoiceTextsRequest(
     [Required] IReadOnlyList<Guid> TextIds, Guid VoiceId, string? Language, bool AllowExternal, bool Again);
 
-public sealed record ProjectTextResponse(Guid Id, string Text, DateTimeOffset CreatedAt)
+public sealed record ProjectTextResponse(Guid Id, string? Name, string Text, DateTimeOffset CreatedAt)
 {
-    public static ProjectTextResponse From(ProjectText text) => new(text.Id, text.Text, text.CreatedAt);
+    public static ProjectTextResponse From(ProjectText text) => new(text.Id, text.Name, text.Text, text.CreatedAt);
 }
 
 public sealed record TextRecordingResponse(
     Guid Id, string VoiceName, string Language, SpeechJobStatus Status, DateTimeOffset CreatedAt);
 
 public sealed record TextWithRecordingsResponse(
-    Guid Id, string Text, DateTimeOffset CreatedAt, IEnumerable<TextRecordingResponse> Recordings)
+    Guid Id, string? Name, string Text, DateTimeOffset CreatedAt, IEnumerable<TextRecordingResponse> Recordings)
 {
     public static TextWithRecordingsResponse From(TextWithRecordings item) => new(
-        item.Text.Id, item.Text.Text, item.Text.CreatedAt, item.Recordings.Select(job =>
+        item.Text.Id, item.Text.Name, item.Text.Text, item.Text.CreatedAt, item.Recordings.Select(job =>
             new TextRecordingResponse(job.Id, job.VoiceName, job.Language, job.Status, job.CreatedAt)));
 }
 

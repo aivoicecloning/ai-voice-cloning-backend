@@ -57,6 +57,14 @@ public sealed class ProjectsController(ProjectService projects, CurrentUser curr
         return ProjectTextResponse.From(await projects.ChangeTextAsync(id, textId, user.Id, request.Text, ct));
     }
 
+    [HttpPut("{id:guid}/texts/{textId:guid}/name")]
+    public async Task<ProjectTextResponse> RenameText(
+        Guid id, Guid textId, ProjectNameRequest request, CancellationToken ct)
+    {
+        var user = await currentUser.GetSignedInAsync(ct);
+        return ProjectTextResponse.From(await projects.RenameTextAsync(id, textId, user.Id, request.Name, ct));
+    }
+
     /// <summary>Joins several texts into one, in the order they were added. It keeps the recordings of all of them.</summary>
     [HttpPost("{id:guid}/texts/merge")]
     public async Task<ProjectTextResponse> MergeTexts(Guid id, MergeTextsRequest request, CancellationToken ct)

@@ -93,6 +93,16 @@ public sealed class ProjectService(
         return saved;
     }
 
+    /// <summary>Gives the text a name for lists. The words that are voiced stay the same.</summary>
+    public async Task<ProjectText> RenameTextAsync(
+        Guid id, Guid textId, Guid userId, string name, CancellationToken ct)
+    {
+        var text = (await FindTextsAsync(id, userId, [textId], ct))[0];
+        text.Rename(Validate(name));
+        await SaveTextsAsync(ct);
+        return text;
+    }
+
     /// <summary>Deletes the text with all its recordings.</summary>
     public async Task DeleteTextAsync(Guid id, Guid textId, Guid userId, CancellationToken ct)
     {

@@ -183,6 +183,32 @@ public sealed class ProjectTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task A_name_of_a_text_does_not_change_its_words()
+    {
+        await _client.SignInAsync();
+        var projectId = await CreateAsync("Podcast");
+        var textId = await AddTextAsync(projectId, "Hello");
+        Task<HttpResponseMessage> RenameAsync(ApiClient client, string name) =>
+            client.Http.PutAsJsonAsync($"api/projects/{projectId}/texts/{textId}/name", new { name });
+        async Task<(string?, string)> ShownAsync() => (await AllTextsAsync(projectId))[0] is { } text
+            ? (text["name"]?.GetValue<string>(), text["text"]!.GetValue<string>())
+            : default;
+
+        Assert.Equal((null, "Hello"), await ShownAsync());
+        await ApiClient.ReadAsync(await RenameAsync(_client, " Greeting "));
+        Assert.Equal(("Greeting", "Hello"), await ShownAsync());
+
+        // A program that knows nothing about names keeps them.
+        await _client.Http.PutAsJsonAsync($"api/projects/{projectId}/texts/{textId}", new { text = "Hello again" });
+        Assert.Equal(("Greeting", "Hello again"), await ShownAsync());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await RenameAsync(_client, new string('a', 61))).StatusCode);
+        var stranger = new ApiClient(factory);
+        await stranger.SignInAsync();
+        Assert.Equal(HttpStatusCode.NotFound, (await RenameAsync(stranger, "Mine")).StatusCode);
+    }
+
+    [Fact]
     public async Task Merged_texts_keep_the_recordings_of_all()
     {
         await _client.SignInAsync();
