@@ -40,12 +40,18 @@ Worker ──────┘
 |---|---|
 | `Domain` | Entities and their rules, no dependencies |
 | `Application` | Use cases, and interfaces for everything external |
-| `Infrastructure` | PostgreSQL, RabbitMQ, files, ffmpeg, Google, voice gateway client |
+| `Infrastructure` | PostgreSQL, RabbitMQ, files, ffmpeg, Google, Telegram, voice gateway client |
 | `Api`, `Worker` | Entry points: HTTP controllers and the queue consumer |
 
 Every layer is divided into the same modules: `Identity`, `Voices`, `Speech`, `Billing`, `Analytics`. A module has its
 own database schema, refers to other modules only by identifier, and has no foreign keys to them, so it can be moved to a
 separate service.
+
+## Accounts
+
+A visitor starts as a guest who can only save voices. Generating speech requires signing in with Google or Telegram, so
+at least one of them has to be configured. The guest's voices join the account. Signing in with Google and with Telegram
+gives two separate accounts.
 
 ## How a recording is made
 
@@ -70,7 +76,8 @@ Set through environment variables, `__` separates the levels.
 | `ConnectionStrings__Database` | PostgreSQL |
 | `RabbitMq__Uri` | RabbitMQ |
 | `VoiceGateway__BaseUrl`, `VoiceGateway__ApiKey` | Speech service; the stub is used when empty |
-| `Google__ClientId` | Google sign-in, required to generate speech; disabled when empty |
+| `Google__ClientId` | Google sign-in; disabled when empty |
+| `Telegram__ClientId` | Telegram sign-in, the numeric bot id; disabled when empty |
 | `Admin__Emails__0` | Who can see the analytics summary |
 | `Billing__TestPaymentsEnabled` | Orders are confirmed without money. Never enable in production |
 | `Storage__Root` | Folder shared by the API and the worker |

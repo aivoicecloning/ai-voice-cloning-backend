@@ -22,6 +22,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       Presets__Directory: /app/presets
       Google__ClientId: ${GOOGLE_CLIENT_ID:-}
+      Telegram__ClientId: ${TELEGRAM_CLIENT_ID:-}
     ports: ["127.0.0.1:5080:8080"]
 
   worker:

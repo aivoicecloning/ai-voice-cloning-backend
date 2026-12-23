@@ -6,8 +6,8 @@ using VoiceCloning.Domain.Identity;
 namespace VoiceCloning.Application.Identity;
 
 public sealed class AccountService(
-    IUserRepository users, IGoogleTokenVerifier google, WalletService wallet, VoiceService voices,
-    IUnitOfWork unitOfWork, TimeProvider clock)
+    IUserRepository users, IGoogleTokenVerifier google, ITelegramTokenVerifier telegram, WalletService wallet,
+    VoiceService voices, IUnitOfWork unitOfWork, TimeProvider clock)
 {
     public Task<User?> FindAsync(Guid userId, CancellationToken ct) => users.FindAsync(userId, ct);
 
@@ -20,19 +20,35 @@ public sealed class AccountService(
         return user;
     }
 
-    /// <summary>
-    /// A returning user gets their account back together with the voices saved before signing in. For a new user the
-    /// guest account becomes permanent.
-    /// </summary>
     public async Task<User> SignInWithGoogleAsync(string idToken, Guid? currentUserId, CancellationToken ct)
     {
         var identity = await google.VerifyAsync(idToken, ct)
             ?? throw new AppException(ErrorKind.Unauthorized, "google_token_invalid", "Google sign-in failed.");
+        var existing = await users.FindByGoogleSubjectAsync(identity.Subject, ct);
+        return await SignInAsync(
+            existing, user => user.LinkGoogle(identity.Subject, identity.Email, identity.Name), currentUserId, ct);
+    }
 
+    public async Task<User> SignInWithTelegramAsync(string idToken, Guid? currentUserId, CancellationToken ct)
+    {
+        var identity = await telegram.VerifyAsync(idToken, ct)
+            ?? throw new AppException(ErrorKind.Unauthorized, "telegram_token_invalid", "Telegram sign-in failed.");
+        var existing = await users.FindByTelegramIdAsync(identity.Id, ct);
+        return await SignInAsync(
+            existing, user => user.LinkTelegram(identity.Id, identity.Name), currentUserId, ct);
+    }
+
+    /// <summary>
+    /// A returning user gets their account back together with the voices saved before signing in. For a new user the
+    /// guest account becomes permanent. The bonus is attempted every time, in case an earlier sign-in was interrupted
+    /// before granting it.
+    /// </summary>
+    private async Task<User> SignInAsync(
+        User? existing, Action<User> link, Guid? currentUserId, CancellationToken ct)
+    {
         var current = currentUserId is { } id ? await users.FindAsync(id, ct) : null;
         var guest = current is { IsGuest: true } ? current : null;
 
-        var existing = await users.FindByGoogleSubjectAsync(identity.Subject, ct);
         if (existing is not null)
         {
             if (guest is not null)
@@ -40,6 +56,7 @@ public sealed class AccountService(
                 await voices.TransferAllAsync(guest.Id, existing.Id, ct);
             }
 
+            await wallet.GrantSignUpBonusAsync(existing.Id, ct);
             return existing;
         }
 
@@ -50,7 +67,7 @@ public sealed class AccountService(
             users.Add(user);
         }
 
-        user.LinkGoogle(identity.Subject, identity.Email, identity.Name);
+        link(user);
         await unitOfWork.SaveChangesAsync(ct);
         await wallet.GrantSignUpBonusAsync(user.Id, ct);
         return user;

@@ -19,6 +19,15 @@ public sealed class ProjectTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Telegram_account_has_projects_too()
+    {
+        await _client.SignInWithTelegramAsync(3001);
+        await CreateAsync("Podcast");
+
+        Assert.Equal(2, (await ListAsync()).AsArray().Count);
+    }
+
+    [Fact]
     public async Task Everybody_has_one_default_project_that_goes_first()
     {
         await _client.SignInAsync();

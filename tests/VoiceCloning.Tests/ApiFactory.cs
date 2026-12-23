@@ -42,6 +42,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.ConfigureTestServices(services => services
             .AddSingleton<IVoiceGateway>(Gateway)
             .AddSingleton<IGoogleTokenVerifier, FakeGoogleTokenVerifier>()
+            .AddSingleton<ITelegramTokenVerifier, FakeTelegramTokenVerifier>()
             .AddHostedService<SpeechJobConsumer>());
     }
 }
@@ -67,4 +68,11 @@ internal sealed class FakeGoogleTokenVerifier : IGoogleTokenVerifier
 {
     public Task<GoogleIdentity?> VerifyAsync(string idToken, CancellationToken ct) =>
         Task.FromResult(idToken == "invalid" ? null : new GoogleIdentity(idToken, $"{idToken}@example.com", idToken));
+}
+
+/// <summary>Treats the token itself as the Telegram user id.</summary>
+internal sealed class FakeTelegramTokenVerifier : ITelegramTokenVerifier
+{
+    public Task<TelegramIdentity?> VerifyAsync(string idToken, CancellationToken ct) =>
+        Task.FromResult(long.TryParse(idToken, out var id) ? new TelegramIdentity(id, $"Person {id}") : null);
 }

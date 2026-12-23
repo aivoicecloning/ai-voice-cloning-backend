@@ -7,6 +7,7 @@ public enum ErrorKind
     PaymentRequired,
     NotFound,
     Conflict,
+    Unavailable,
 }
 
 /// <summary>An expected failure. The code is stable and is what clients translate for the user.</summary>

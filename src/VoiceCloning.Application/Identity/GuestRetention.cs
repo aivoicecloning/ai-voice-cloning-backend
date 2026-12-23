@@ -21,7 +21,10 @@ public sealed class GuestRetention(
             clock.GetUtcNow().AddDays(-options.Value.GuestDays), BatchSize, ct);
         foreach (var userId in expired)
         {
-            await eraser.EraseAsync(userId, ct);
+            if (await users.IsGuestAsync(userId, ct))
+            {
+                await eraser.EraseAsync(userId, ct);
+            }
         }
     }
 }

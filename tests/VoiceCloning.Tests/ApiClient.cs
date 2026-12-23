@@ -16,6 +16,9 @@ internal sealed class ApiClient(ApiFactory factory)
     public async Task<JsonNode> SignInAsync(string? account = null) => await ReadAsync(
         await Http.PostAsJsonAsync("api/session/google", new { idToken = account ?? Guid.NewGuid().ToString() }));
 
+    public async Task<JsonNode> SignInWithTelegramAsync(long id) => await ReadAsync(
+        await Http.PostAsJsonAsync("api/session/telegram", new { idToken = id.ToString() }));
+
     public async Task<int> GetBalanceAsync() =>
         (await ReadAsync(await Http.GetAsync("api/session")))["balance"]!.GetValue<int>();
 

@@ -33,7 +33,10 @@ public static class DependencyInjection
             .Configure<StorageOptions>(configuration.GetSection(StorageOptions.Section))
             .Configure<RabbitMqOptions>(configuration.GetSection(RabbitMqOptions.Section))
             .Configure<GoogleOptions>(configuration.GetSection(GoogleOptions.Section))
+            .Configure<TelegramOptions>(configuration.GetSection(TelegramOptions.Section))
             .Configure<PresetOptions>(configuration.GetSection(PresetOptions.Section));
+
+        services.AddHttpClient(TelegramTokenVerifier.ClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
 
         return services
             .AddPersistence(configuration)
@@ -42,6 +45,7 @@ public static class DependencyInjection
             .AddSingleton<IAudioNormalizer, FfmpegAudioNormalizer>()
             .AddSingleton<ISpeechQueue, RabbitMqSpeechQueue>()
             .AddSingleton<IGoogleTokenVerifier, GoogleTokenVerifier>()
+            .AddSingleton<ITelegramTokenVerifier, TelegramTokenVerifier>()
             .AddSingleton<IPaymentProvider, TestPaymentProvider>();
     }
 

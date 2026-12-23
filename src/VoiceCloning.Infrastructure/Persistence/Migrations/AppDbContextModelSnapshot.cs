@@ -171,12 +171,18 @@ namespace VoiceCloning.Infrastructure.Persistence.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 
+                    b.Property<long?>("TelegramId")
+                        .HasColumnType("bigint");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedAt")
-                        .HasFilter("\"GoogleSubject\" IS NULL");
+                        .HasFilter("\"GoogleSubject\" IS NULL AND \"TelegramId\" IS NULL");
 
                     b.HasIndex("GoogleSubject")
+                        .IsUnique();
+
+                    b.HasIndex("TelegramId")
                         .IsUnique();
 
                     b.ToTable("users", "identity");

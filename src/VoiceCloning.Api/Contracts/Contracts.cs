@@ -9,6 +9,8 @@ public sealed record SessionResponse(
 
 public sealed record GoogleSignInRequest([Required] string IdToken);
 
+public sealed record TelegramSignInRequest([Required] string IdToken);
+
 public sealed record VoiceResponse(Guid Id, string Name, string Language, bool IsPreset)
 {
     public static VoiceResponse From(Voice voice) => new(voice.Id, voice.Name, voice.Language, voice.IsPreset);

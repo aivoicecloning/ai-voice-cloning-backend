@@ -44,6 +44,15 @@ public sealed class SessionController(
         return await ToResponseAsync(user, ct);
     }
 
+    [HttpPost("telegram")]
+    [EnableRateLimiting(Policies.Expensive)]
+    public async Task<SessionResponse> SignInWithTelegram(TelegramSignInRequest request, CancellationToken ct)
+    {
+        var user = await accounts.SignInWithTelegramAsync(request.IdToken, currentUser.Id, ct);
+        await currentUser.SignInAsync(user);
+        return await ToResponseAsync(user, ct);
+    }
+
     [HttpDelete]
     public async Task<NoContentResult> SignOutUser()
     {

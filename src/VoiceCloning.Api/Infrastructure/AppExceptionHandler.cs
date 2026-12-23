@@ -41,6 +41,7 @@ internal sealed class AppExceptionHandler(IProblemDetailsService problemDetails)
         ErrorKind.PaymentRequired => StatusCodes.Status402PaymentRequired,
         ErrorKind.NotFound => StatusCodes.Status404NotFound,
         ErrorKind.Conflict => StatusCodes.Status409Conflict,
+        ErrorKind.Unavailable => StatusCodes.Status503ServiceUnavailable,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 }

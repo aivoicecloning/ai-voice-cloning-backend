@@ -17,7 +17,8 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.Email).HasMaxLength(320);
         builder.Property(u => u.DisplayName).HasMaxLength(200);
         builder.HasIndex(u => u.GoogleSubject).IsUnique();
-        builder.HasIndex(u => u.CreatedAt).HasFilter("\"GoogleSubject\" IS NULL");
+        builder.HasIndex(u => u.TelegramId).IsUnique();
+        builder.HasIndex(u => u.CreatedAt).HasFilter("\"GoogleSubject\" IS NULL AND \"TelegramId\" IS NULL");
     }
 }
 
