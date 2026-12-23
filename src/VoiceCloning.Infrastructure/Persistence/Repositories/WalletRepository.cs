@@ -42,6 +42,39 @@ internal sealed class WalletRepository(AppDbContext db) : IWalletRepository
         return LedgerResult.Applied;
     }
 
+    public async Task<int> TakeBackAsync(
+        PaymentOrder order, Guid refundId, int totalTokens, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        // The locks are kept until the end, so a second refund or a new recording waits for its turn.
+        var returned = (await db.Database.SqlQuery<int>(
+            $"""SELECT "RefundedTokens" AS "Value" FROM billing.orders WHERE "Id" = {order.Id} FOR UPDATE""")
+            .ToListAsync(ct)).Single();
+        if (totalTokens <= returned)
+        {
+            return 0;
+        }
+
+        var balance = (await db.Database.SqlQuery<int>(
+            $"""SELECT "Balance" AS "Value" FROM billing.wallets WHERE "UserId" = {order.UserId} FOR UPDATE""")
+            .ToListAsync(ct)).SingleOrDefault();
+        var taken = Math.Min(totalTokens - returned, balance);
+        var type = nameof(LedgerEntryType.PurchaseRefund);
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO billing.ledger ("Id", "UserId", "Type", "ReferenceId", "Amount", "CreatedAt")
+            VALUES ({Guid.CreateVersion7()}, {order.UserId}, {type}, {refundId}, {-taken}, {now})
+            """, ct);
+        await db.Wallets.Where(w => w.UserId == order.UserId)
+            .ExecuteUpdateAsync(set => set.SetProperty(w => w.Balance, w => w.Balance - taken), ct);
+        await db.PaymentOrders.Where(o => o.Id == order.Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(o => o.RefundedTokens, totalTokens), ct);
+
+        await transaction.CommitAsync(ct);
+        return taken;
+    }
+
     public async Task DeleteAsync(Guid userId, CancellationToken ct)
     {
         await db.LedgerEntries.Where(e => e.UserId == userId).ExecuteDeleteAsync(ct);

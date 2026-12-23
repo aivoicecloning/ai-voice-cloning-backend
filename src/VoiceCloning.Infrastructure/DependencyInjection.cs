@@ -46,7 +46,7 @@ public static class DependencyInjection
             .AddSingleton<ISpeechQueue, RabbitMqSpeechQueue>()
             .AddSingleton<IGoogleTokenVerifier, GoogleTokenVerifier>()
             .AddSingleton<ITelegramTokenVerifier, TelegramTokenVerifier>()
-            .AddSingleton<IPaymentProvider, TestPaymentProvider>();
+            .AddPayments(configuration);
     }
 
     private static IServiceCollection AddPersistence(this IServiceCollection services, IConfiguration configuration) =>
@@ -69,6 +69,26 @@ public static class DependencyInjection
         return options.S3.Bucket.Length > 0
             ? services.AddSingleton<IFileStorage, S3FileStorage>()
             : services.AddSingleton<IFileStorage, LocalFileStorage>();
+    }
+
+    private static IServiceCollection AddPayments(this IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(PaymentGatewayOptions.Section);
+        services.Configure<PaymentGatewayOptions>(section).AddMemoryCache().AddSingleton<PaymentNotificationReader>();
+        var options = section.Get<PaymentGatewayOptions>() ?? new();
+        if (options.BaseUrl is null)
+        {
+            return services.AddSingleton<IPaymentProvider, TestPaymentProvider>();
+        }
+
+        options.Validate();
+        services.AddHttpClient(GatewayPaymentProvider.ClientName, client =>
+        {
+            client.BaseAddress = options.BaseUrl;
+            client.Timeout = TimeSpan.FromSeconds(20);
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", options.ApiKey);
+        });
+        return services.AddSingleton<IPaymentProvider, GatewayPaymentProvider>();
     }
 
     private static IServiceCollection AddVoiceGateway(this IServiceCollection services, IConfiguration configuration)

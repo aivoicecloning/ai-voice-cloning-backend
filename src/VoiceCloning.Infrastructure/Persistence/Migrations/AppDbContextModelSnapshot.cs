@@ -117,6 +117,10 @@ namespace VoiceCloning.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("CheckoutId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -136,6 +140,9 @@ namespace VoiceCloning.Infrastructure.Persistence.Migrations
                     b.Property<decimal>("Price")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
+
+                    b.Property<int>("RefundedTokens")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Status")
                         .IsRequired()

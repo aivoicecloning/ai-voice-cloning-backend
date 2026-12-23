@@ -1,8 +1,12 @@
+using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using VoiceCloning.Api.Contracts;
 using VoiceCloning.Api.Infrastructure;
 using VoiceCloning.Application.Billing;
 using VoiceCloning.Application.Common;
+using VoiceCloning.Infrastructure.Payments;
 
 namespace VoiceCloning.Api.Controllers;
 
@@ -10,10 +14,14 @@ namespace VoiceCloning.Api.Controllers;
 [Route("api/billing")]
 public sealed class BillingController(OrderService orders, CurrentUser currentUser) : ControllerBase
 {
-    [HttpGet("packages")]
-    public IReadOnlyList<TokenPackage> Packages() => orders.Packages;
+    private const int MaxNotificationBytes = 64 * 1024;
 
+    [HttpGet("packages")]
+    public Task<IReadOnlyList<TokenPackage>> Packages(CancellationToken ct) => orders.GetPackagesAsync(ct);
+
+    /// <summary>The buyer is taken from the session and the price from the settings, never from the request.</summary>
     [HttpPost("orders")]
+    [EnableRateLimiting(Policies.Expensive)]
     public async Task<CheckoutResponse> CreateOrder(CreateOrderRequest request, CancellationToken ct)
     {
         var user = await currentUser.GetSignedInAsync(ct);
@@ -23,16 +31,49 @@ public sealed class BillingController(OrderService orders, CurrentUser currentUs
         }
 
         var returnUrl = new Uri(new Uri($"{Request.Scheme}://{Request.Host}"), request.ReturnPath);
-        var checkout = await orders.CreateAsync(user.Id, request.PackageId, returnUrl, ct);
+        var checkout = await orders.CreateAsync(
+            user, new NewOrder(request.PackageId, request.Email, request.Locale, returnUrl), ct);
         return new CheckoutResponse(checkout.OrderId, checkout.Url);
     }
+
+    /// <summary>Asked by the website when the buyer has come back from the payment page.</summary>
+    [HttpGet("orders/{id:guid}")]
+    public async Task<OrderView> GetOrder(Guid id, CancellationToken ct) =>
+        await orders.GetAsync(id, (await currentUser.GetSignedInAsync(ct)).Id, ct);
 
     /// <summary>Available only while test payments are enabled.</summary>
     [HttpPost("orders/{id:guid}/test-payment")]
     public async Task<NoContentResult> ConfirmTestPayment(Guid id, CancellationToken ct)
     {
-        var user = await currentUser.GetAsync(ct);
+        var user = await currentUser.GetSignedInAsync(ct);
         await orders.ConfirmTestPaymentAsync(id, user.Id, ct);
+        return NoContent();
+    }
+
+    /// <summary>Notifications of the payment gateway.</summary>
+    [HttpPost("notifications")]
+    [RequestSizeLimit(MaxNotificationBytes)]
+    public async Task<IActionResult> Notify([FromServices] PaymentNotificationReader reader, CancellationToken ct)
+    {
+        using var stream = new StreamReader(Request.Body, Encoding.UTF8);
+        var body = await stream.ReadToEndAsync(ct);
+        if (!reader.IsAuthentic(body, Request.Headers["X-Gateway-Timestamp"], Request.Headers["X-Gateway-Signature"]))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            if (PaymentNotificationReader.Read(body) is { } notification)
+            {
+                await orders.HandleAsync(notification, ct);
+            }
+        }
+        catch (JsonException)
+        {
+            return BadRequest();
+        }
+
         return NoContent();
     }
 }

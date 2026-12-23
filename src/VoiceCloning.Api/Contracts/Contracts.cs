@@ -68,7 +68,10 @@ public sealed record TextWithRecordingsResponse(
             new TextRecordingResponse(job.Id, job.VoiceName, job.Language, job.Status, job.CreatedAt)));
 }
 
-public sealed record CreateOrderRequest([Required] string PackageId, [Required] string ReturnPath);
+/// <param name="Email">Needed only when the account has none.</param>
+public sealed record CreateOrderRequest(
+    [Required] string PackageId, [Required, MaxLength(300)] string ReturnPath, string? Email,
+    [MaxLength(10)] string? Locale);
 
 public sealed record CheckoutResponse(Guid OrderId, Uri Url);
 

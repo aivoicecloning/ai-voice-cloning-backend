@@ -11,7 +11,7 @@ using VoiceCloning.Infrastructure.Messaging;
 namespace VoiceCloning.Tests;
 
 /// <summary>The API and the queue consumer running together against real PostgreSQL and RabbitMQ.</summary>
-public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly PostgreSqlContainer _database = new PostgreSqlBuilder("postgres:18.6-alpine3.24").Build();
     private readonly RabbitMqContainer _broker = new RabbitMqBuilder("rabbitmq:4-alpine").Build();

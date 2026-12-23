@@ -115,6 +115,7 @@ internal sealed class PaymentOrderConfiguration : IEntityTypeConfiguration<Payme
         builder.Property(o => o.Price).HasPrecision(12, 2);
         builder.Property(o => o.Currency).HasMaxLength(3);
         builder.Property(o => o.Status).HasConversion<string>().HasMaxLength(20);
+        builder.Property(o => o.CheckoutId).HasMaxLength(100);
         builder.HasIndex(o => o.UserId);
     }
 }

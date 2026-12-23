@@ -14,6 +14,15 @@ public sealed class WalletService(IWalletRepository wallets, IOptions<BillingOpt
     public Task CreditPurchaseAsync(PaymentOrder order, CancellationToken ct) =>
         ApplyAsync(order.UserId, LedgerEntryType.Purchase, order.Id, order.Tokens, ct);
 
+    /// <summary>A partial refund takes back the same part of the tokens.</summary>
+    public Task<int> TakeBackPurchaseAsync(PaymentOrder order, OrderRefund refund, CancellationToken ct)
+    {
+        var tokens = refund.TotalAmount is { } amount && amount < order.Price
+            ? (int)(order.Tokens * amount / order.Price)
+            : order.Tokens;
+        return wallets.TakeBackAsync(order, refund.Id, tokens, clock.GetUtcNow(), ct);
+    }
+
     public async Task<bool> TryChargeAsync(Guid userId, Guid jobId, int tokens, CancellationToken ct) =>
         await ApplyAsync(userId, LedgerEntryType.SpeechCharge, jobId, -tokens, ct) != LedgerResult.InsufficientFunds;
 

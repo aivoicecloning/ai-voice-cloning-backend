@@ -31,6 +31,14 @@ public sealed class PaymentOrder
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? PaidAt { get; private set; }
 
+    /// <summary>The name of the payment at the payment provider. Test payments do not have it.</summary>
+    public string? CheckoutId { get; private set; }
+
+    /// <summary>For how many tokens the money has been returned, including those that had been spent already.</summary>
+    public int RefundedTokens { get; private set; }
+
+    public void StartCheckout(string? checkoutId) => CheckoutId = checkoutId;
+
     public void MarkPaid(DateTimeOffset now)
     {
         if (Status == PaymentOrderStatus.Paid)

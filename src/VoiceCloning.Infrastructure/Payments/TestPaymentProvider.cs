@@ -1,11 +1,22 @@
+using Microsoft.Extensions.Options;
 using VoiceCloning.Application.Billing;
+using VoiceCloning.Application.Common;
 using VoiceCloning.Domain.Billing;
 
 namespace VoiceCloning.Infrastructure.Payments;
 
 /// <summary>Sends the customer straight back to the site, where the order can be confirmed without money.</summary>
-internal sealed class TestPaymentProvider : IPaymentProvider
+internal sealed class TestPaymentProvider(IOptions<BillingOptions> options) : IPaymentProvider
 {
-    public Task<Uri> CreateCheckoutAsync(PaymentOrder order, Uri returnUrl, CancellationToken ct) =>
-        Task.FromResult(new UriBuilder(returnUrl) { Query = $"order={order.Id}" }.Uri);
+    public bool IsTest => options.Value.TestPaymentsEnabled;
+
+    public Task<IReadOnlyDictionary<string, PackagePrice>?> GetPricesAsync(CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<string, PackagePrice>?>(null);
+
+    public Task<StartedCheckout> StartAsync(PaymentOrder order, Payer payer, Uri returnUrl, CancellationToken ct) =>
+        IsTest
+            ? Task.FromResult(new StartedCheckout(null, returnUrl))
+            : throw new AppException(ErrorKind.Unavailable, "service_unavailable", "Payments are not set up.");
+
+    public Task<OrderState> GetStateAsync(PaymentOrder order, CancellationToken ct) => Task.FromResult(OrderState.Pending);
 }

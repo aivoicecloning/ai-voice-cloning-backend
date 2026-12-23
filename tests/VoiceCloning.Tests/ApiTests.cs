@@ -276,7 +276,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var checkout = await ApiClient.ReadAsync(await client.Http.PostAsJsonAsync("api/billing/orders", order));
         var confirmation = $"api/billing/orders/{checkout["orderId"]}/test-payment";
         var stranger = new ApiClient(factory);
-        await stranger.StartSessionAsync();
+        await stranger.SignInAsync();
 
         await ApiClient.AssertErrorAsync(await stranger.Http.PostAsync(confirmation, null), 404, "not_found");
         await client.Http.PostAsync(confirmation, null);

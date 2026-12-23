@@ -94,6 +94,7 @@ Set through environment variables, `__` separates the levels.
 | `Billing__TestPaymentsEnabled` | Orders are confirmed without money. Never enable in production |
 | `RabbitMq__OwnConcurrency`, `RabbitMq__ExternalConcurrency` | Jobs one worker runs at the same time, without and with external services allowed |
 | `ConnectionStrings__Redis` | Request limits common for all copies of the API; counted in memory when empty |
+| `PaymentGateway__BaseUrl`, `__ApiKey`, `__SigningSecret` | The service that takes payments, see [docs/payments.md](docs/payments.md). Without it nothing can be bought |
 | `Storage__Root` | Folder shared by the API and the worker |
 | `Storage__S3__Bucket`, `ServiceUrl`, `Region`, `AccessKey`, `SecretKey` | A bucket instead of the folder |
 
