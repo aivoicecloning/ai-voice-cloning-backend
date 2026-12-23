@@ -36,6 +36,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Storage:Root", Path.Combine(_files, "files"));
         builder.UseSetting("DataProtection:KeysDirectory", Path.Combine(_files, "keys"));
         builder.UseSetting("Billing:TestPaymentsEnabled", "true");
+        builder.UseSetting("Billing:SignUpBonus", "3000");
         builder.UseSetting("Speech:MaxAttempts", "1");
         builder.UseSetting("Admin:Emails:0", "admin@example.com");
         builder.UseSetting("RateLimits:ExpensivePerMinute", "10000");
