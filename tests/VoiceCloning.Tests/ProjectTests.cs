@@ -62,6 +62,65 @@ public sealed class ProjectTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task A_project_gets_another_version_only_when_its_texts_or_recordings_change()
+    {
+        await _client.SignInAsync();
+        var voiceId = await _client.CreateVoiceAsync();
+        var projectId = await CreateAsync("Podcast");
+        var path = $"api/projects/{projectId}";
+        var version = "";
+        async Task<bool> HasChangedAsync()
+        {
+            var last = version;
+            version = (await ListAsync()).AsArray().Single(p => IdOf(p) == projectId)!["version"]!.GetValue<string>();
+            return version != last;
+        }
+
+        await HasChangedAsync();
+        await AddTextAsync(IdOf((await ListAsync())[0]), "In another project");
+        await _client.Http.PutAsJsonAsync(path, new { name = "Radio" });
+        Assert.False(await HasChangedAsync());
+
+        var textId = await AddTextAsync(projectId, "Hello");
+        Assert.True(await HasChangedAsync());
+        await _client.Http.PutAsJsonAsync($"{path}/texts/{textId}/name", new { name = "Greeting" });
+        Assert.True(await HasChangedAsync());
+        var jobId = IdOf(await SpeakAsync(new { voiceId, text = "Hello", allowExternal = false, projectId, textId }));
+        Assert.True(await HasChangedAsync());
+        await _client.Http.PutAsJsonAsync($"api/speech/{jobId}/name", new { name = "Opening" });
+        Assert.True(await HasChangedAsync());
+        await _client.Http.DeleteAsync($"api/speech/{jobId}");
+        Assert.True(await HasChangedAsync());
+        await _client.Http.DeleteAsync($"{path}/texts/{textId}");
+        Assert.True(await HasChangedAsync());
+    }
+
+    [Fact]
+    public async Task Chosen_recordings_come_from_any_project_but_only_to_their_owner()
+    {
+        await _client.SignInAsync();
+        var projectId = await CreateAsync("Podcast");
+        var voiceId = await _client.CreateVoiceAsync();
+        List<string> ids = [];
+        foreach (var order in (object[])
+            [
+                new { voiceId, text = "First", allowExternal = false },
+                new { voiceId, text = "Second", allowExternal = false, projectId },
+                new { voiceId, text = "Third", allowExternal = false, projectId },
+            ])
+        {
+            ids.Add(IdOf(await SpeakAsync(order)));
+        }
+
+        var path = $"api/speech?ids={ids[0]}&ids={ids[1]}";
+
+        Assert.Equal(["Second", "First"], await TextsOfAsync(path));
+        var stranger = new ApiClient(factory);
+        await stranger.SignInAsync();
+        Assert.Empty((await ApiClient.ReadAsync(await stranger.Http.GetAsync(path)))["items"]!.AsArray());
+    }
+
+    [Fact]
     public async Task Texts_are_only_saved_and_can_be_changed_merged_and_deleted()
     {
         await _client.SignInAsync();

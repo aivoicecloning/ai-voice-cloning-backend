@@ -11,6 +11,9 @@ public interface ISpeechJobRepository
     /// <summary>Together with their texts.</summary>
     Task<Page<SpeechJob>> ListAsync(
         Guid userId, Guid? projectId, Guid? textId, string? search, int skip, int take, CancellationToken ct);
+
+    /// <summary>Together with their texts. Those of other people are left out.</summary>
+    Task<IReadOnlyList<SpeechJob>> ListAsync(Guid userId, IReadOnlyCollection<Guid> ids, CancellationToken ct);
     Task<IReadOnlyList<SpeechJob>> ListAllAsync(Guid userId, CancellationToken ct);
     Task<IReadOnlyList<SpeechJob>> ListByProjectAsync(Guid projectId, CancellationToken ct);
     Task<IReadOnlyList<SpeechJob>> ListByTextsAsync(IReadOnlyCollection<Guid> textIds, CancellationToken ct);
@@ -54,7 +57,7 @@ public interface IProjectRepository
     Task<Project> GetDefaultAsync(Guid userId, DateTimeOffset now, CancellationToken ct);
 
     /// <summary>The default project goes first, then the newest ones.</summary>
-    Task<IReadOnlyList<Project>> ListAsync(Guid userId, CancellationToken ct);
+    Task<IReadOnlyList<ProjectInList>> ListAsync(Guid userId, CancellationToken ct);
 
     Task<int> CountAsync(Guid userId, CancellationToken ct);
     void Add(Project project);
@@ -70,6 +73,9 @@ public interface IProjectRepository
     void AddText(ProjectText text);
     void RemoveText(ProjectText text);
 }
+
+/// <param name="Version">Another one after every change of the texts or the recordings of the project.</param>
+public sealed record ProjectInList(Project Project, long Version);
 
 /// <summary>Raised when another worker changed the job first.</summary>
 public sealed class ConcurrentUpdateException(Exception inner) : Exception("The record was changed concurrently.", inner);

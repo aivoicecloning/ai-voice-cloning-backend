@@ -80,6 +80,10 @@ after a merge. `GET /api/projects/{id}/texts` returns the waiting texts, with `?
 Recordings are called after their text, language and number until `PUT /api/speech/{id}/name` gives one a name of its own.
 `GET /api/speech?projectId={id}&search={words}` finds recordings by the name, the text, its translation or the voice.
 
+Apps do not have to ask for everything again. A project in `GET /api/projects` has a `version` that changes together
+with its texts and recordings, so lists are loaded again only when it does. `GET /api/speech?ids={id}&ids={id}` returns
+only the recordings that are being made. Browsers keep the audio itself for a day.
+
 ## Settings
 
 Set through environment variables, `__` separates the levels.

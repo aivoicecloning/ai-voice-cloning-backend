@@ -17,6 +17,7 @@ public sealed class BillingController(OrderService orders, SubscriptionService s
     private const int MaxNotificationBytes = 64 * 1024;
 
     [HttpGet("packages")]
+    [ResponseCache(Duration = 300)]
     public Task<IReadOnlyList<TokenPackage>> Packages(CancellationToken ct) => orders.GetPackagesAsync(ct);
 
     /// <summary>The buyer is taken from the session and the price from the settings, never from the request.</summary>

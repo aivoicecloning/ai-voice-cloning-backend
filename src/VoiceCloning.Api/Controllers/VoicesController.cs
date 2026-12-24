@@ -41,10 +41,13 @@ public sealed class VoicesController(VoiceService voices, LanguageCatalog langua
     }
 
     [HttpGet("voices/{id:guid}/sample")]
+    [KeepAudio]
     public async Task<FileStreamResult> Sample(Guid id, CancellationToken ct)
     {
         var voice = await voices.GetAvailableAsync(id, currentUser.Id, ct);
-        return File(await voices.OpenSampleAsync(voice, ct), "audio/wav", enableRangeProcessing: true);
+        return File(
+            await voices.OpenSampleAsync(voice, ct), "audio/wav", lastModified: null, KeepAudioAttribute.TagOf(id),
+            enableRangeProcessing: true);
     }
 
     [HttpDelete("voices/{id:guid}")]

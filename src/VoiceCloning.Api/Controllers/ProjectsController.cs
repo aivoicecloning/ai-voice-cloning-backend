@@ -12,9 +12,9 @@ public sealed class ProjectsController(ProjectService projects, CurrentUser curr
 {
     /// <summary>Empty for visitors who have not signed in.</summary>
     [HttpGet]
-    public async Task<IEnumerable<ProjectResponse>> List(CancellationToken ct) =>
+    public async Task<IEnumerable<ProjectInListResponse>> List(CancellationToken ct) =>
         await currentUser.FindAsync(ct) is { IsGuest: false } user
-            ? (await projects.ListAsync(user.Id, ct)).Select(ProjectResponse.From)
+            ? (await projects.ListAsync(user.Id, ct)).Select(ProjectInListResponse.From)
             : [];
 
     [HttpPost]

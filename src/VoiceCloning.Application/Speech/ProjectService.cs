@@ -21,8 +21,14 @@ public sealed class ProjectService(
     private const string Paragraph = "\n\n";
 
     /// <summary>The default project goes first, then the newest ones.</summary>
-    public async Task<IReadOnlyList<Project>> ListAsync(Guid userId, CancellationToken ct)
+    public async Task<IReadOnlyList<ProjectInList>> ListAsync(Guid userId, CancellationToken ct)
     {
+        var list = await projects.ListAsync(userId, ct);
+        if (list is [{ Project.IsDefault: true }, ..])
+        {
+            return list;
+        }
+
         await projects.GetDefaultAsync(userId, clock.GetUtcNow(), ct);
         return await projects.ListAsync(userId, ct);
     }

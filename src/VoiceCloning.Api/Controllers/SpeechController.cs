@@ -25,17 +25,20 @@ public sealed class SpeechController(SpeechService speech, CurrentUser currentUs
 
     /// <summary>Returns the recordings of a text, of a project or, without both, of the default project.</summary>
     /// <param name="search">Part of the name, of the text, of its translation or of the name of the voice, in any letter case.</param>
+    /// <param name="ids">Only these recordings, from any project. For following the ones that are being made.</param>
     [HttpGet]
     public async Task<Page<SpeechResponse>> List(
         CancellationToken ct, Guid? projectId = null, Guid? textId = null, string? search = null, int skip = 0,
-        int take = 20)
+        int take = 20, [FromQuery] Guid[]? ids = null)
     {
         if (currentUser.Id is not { } userId)
         {
             return new Page<SpeechResponse>([], 0);
         }
 
-        var page = await speech.ListAsync(userId, projectId, textId, search, skip, take, ct);
+        var page = ids is { Length: > 0 }
+            ? await speech.ListAsync(userId, ids, ct)
+            : await speech.ListAsync(userId, projectId, textId, search, skip, take, ct);
         return new Page<SpeechResponse>([.. page.Items.Select(SpeechResponse.From)], page.Total);
     }
 
@@ -47,11 +50,12 @@ public sealed class SpeechController(SpeechService speech, CurrentUser currentUs
     }
 
     [HttpGet("{id:guid}/audio")]
+    [KeepAudio]
     public async Task<FileStreamResult> Audio(Guid id, CancellationToken ct)
     {
         var user = await currentUser.GetAsync(ct);
         var (content, contentType) = await speech.OpenAudioAsync(id, user.Id, ct);
-        return File(content, contentType, enableRangeProcessing: true);
+        return File(content, contentType, lastModified: null, KeepAudioAttribute.TagOf(id), enableRangeProcessing: true);
     }
 
     [HttpPut("{id:guid}/name")]

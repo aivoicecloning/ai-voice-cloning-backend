@@ -33,6 +33,15 @@ internal sealed class SpeechJobRepository(AppDbContext db) : ISpeechJobRepositor
         return new Page<SpeechJob>(items, await owned.CountAsync(ct));
     }
 
+    public async Task<IReadOnlyList<SpeechJob>> ListAsync(
+        Guid userId, IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
+        await db.SpeechJobs
+            .AsNoTracking()
+            .Include(j => j.Source)
+            .Where(j => j.UserId == userId && ids.Contains(j.Id))
+            .OrderByDescending(j => j.CreatedAt)
+            .ToListAsync(ct);
+
     public async Task<IReadOnlyList<SpeechJob>> ListAllAsync(Guid userId, CancellationToken ct) =>
         await db.SpeechJobs.Where(j => j.UserId == userId).ToListAsync(ct);
 

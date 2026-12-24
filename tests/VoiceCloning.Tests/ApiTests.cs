@@ -122,6 +122,31 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Browser_keeps_audio_but_not_for_another_person_and_not_an_error()
+    {
+        var client = new ApiClient(factory);
+        await client.SignInAsync();
+        var voiceId = await client.CreateVoiceAsync();
+        var created = await ApiClient.ReadAsync(await client.CreateSpeechAsync(voiceId, "Hello"));
+        var jobId = created["id"]!.GetValue<string>();
+        await client.WaitUntilFinishedAsync(jobId);
+
+        foreach (var path in (string[])[$"api/speech/{jobId}/audio", $"api/voices/{voiceId}/sample"])
+        {
+            var audio = await client.Http.GetAsync(path);
+            Assert.True(audio.Headers.CacheControl is { Private: true, MaxAge.TotalHours: 24 });
+            Assert.Equal(["Cookie"], audio.Headers.Vary);
+
+            var again = new HttpRequestMessage(HttpMethod.Get, path) { Headers = { IfNoneMatch = { audio.Headers.ETag! } } };
+            Assert.Equal(HttpStatusCode.NotModified, (await client.Http.SendAsync(again)).StatusCode);
+
+            var refusal = await new ApiClient(factory).Http.GetAsync(path);
+            Assert.False(refusal.IsSuccessStatusCode);
+            Assert.True(refusal.Headers.CacheControl?.NoStore);
+        }
+    }
+
+    [Fact]
     public async Task Other_visitors_cannot_reach_a_voice_or_a_recording()
     {
         var owner = new ApiClient(factory);

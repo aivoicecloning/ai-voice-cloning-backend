@@ -114,6 +114,13 @@ public sealed class SpeechService(
         jobs.ListAsync(
             userId, projectId, textId, search?.Trim(), Math.Max(skip, 0), Math.Clamp(take, 1, MaxPageSize), ct);
 
+    /// <summary>For following recordings that are being made. At most a page of them is returned.</summary>
+    public async Task<Page<SpeechJob>> ListAsync(Guid userId, IReadOnlyList<Guid> ids, CancellationToken ct)
+    {
+        var found = await jobs.ListAsync(userId, [.. ids.Take(MaxPageSize)], ct);
+        return new Page<SpeechJob>(found, found.Count);
+    }
+
     public async Task<SpeechJob> GetAsync(Guid jobId, Guid userId, CancellationToken ct)
     {
         var job = await jobs.FindAsync(jobId, ct);

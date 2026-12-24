@@ -27,12 +27,21 @@ internal sealed class ProjectRepository(AppDbContext db) : IProjectRepository
         return await defaults.FirstAsync(ct);
     }
 
-    public async Task<IReadOnlyList<Project>> ListAsync(Guid userId, CancellationToken ct) =>
+    /// <summary>PostgreSQL gives a row a new version with every change, so their sum changes too.</summary>
+    public async Task<IReadOnlyList<ProjectInList>> ListAsync(Guid userId, CancellationToken ct) =>
         await db.Projects
             .AsNoTracking()
             .Where(p => p.UserId == userId)
             .OrderByDescending(p => p.IsDefault)
             .ThenByDescending(p => p.CreatedAt)
+            .Select(p => new ProjectInList(
+                p,
+                db.ProjectTexts
+                    .Where(t => t.ProjectId == p.Id)
+                    .Sum(t => Convert.ToInt64(EF.Property<uint>(t, "Version").ToString()))
+                + db.SpeechJobs
+                    .Where(j => j.ProjectId == p.Id)
+                    .Sum(j => Convert.ToInt64(EF.Property<uint>(j, "Version").ToString()))))
             .ToListAsync(ct);
 
     public Task<int> CountAsync(Guid userId, CancellationToken ct) => db.Projects.CountAsync(p => p.UserId == userId, ct);
