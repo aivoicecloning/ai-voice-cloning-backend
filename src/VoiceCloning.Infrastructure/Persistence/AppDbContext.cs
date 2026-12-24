@@ -6,6 +6,7 @@ using VoiceCloning.Domain.Analytics;
 using VoiceCloning.Domain.Billing;
 using VoiceCloning.Domain.Identity;
 using VoiceCloning.Domain.Speech;
+using VoiceCloning.Domain.Support;
 using VoiceCloning.Domain.Voices;
 
 namespace VoiceCloning.Infrastructure.Persistence;
@@ -26,6 +27,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
     public DbSet<PaymentOrder> PaymentOrders => Set<PaymentOrder>();
+    public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
     public DbSet<AnalyticsEvent> AnalyticsEvents => Set<AnalyticsEvent>();
 
     /// <summary>The keys that protect session cookies, the same for all copies of the API.</summary>

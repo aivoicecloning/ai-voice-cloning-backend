@@ -8,6 +8,7 @@ using VoiceCloning.Application.Common;
 using VoiceCloning.Application.Gateway;
 using VoiceCloning.Application.Identity;
 using VoiceCloning.Application.Speech;
+using VoiceCloning.Application.Support;
 using VoiceCloning.Application.Voices;
 using VoiceCloning.Infrastructure.Audio;
 using VoiceCloning.Infrastructure.Gateway;
@@ -61,6 +62,7 @@ public static class DependencyInjection
             .AddScoped<IWalletRepository, WalletRepository>()
             .AddScoped<ISubscriptionRepository, SubscriptionRepository>()
             .AddScoped<IPaymentOrderRepository, PaymentOrderRepository>()
+            .AddScoped<ISupportRepository, SupportRepository>()
             .AddScoped<IAnalyticsRepository, AnalyticsRepository>()
             .AddScoped<PresetVoiceSeeder>()
             .AddScoped<SessionKeyImporter>();
@@ -87,7 +89,8 @@ public static class DependencyInjection
         services.AddHttpClient(GatewayPaymentProvider.ClientName, client =>
         {
             client.BaseAddress = options.BaseUrl;
-            client.Timeout = TimeSpan.FromSeconds(20);
+            // The payment system may need ten seconds for a bill and is asked twice when it fails.
+            client.Timeout = TimeSpan.FromSeconds(45);
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", options.ApiKey);
         });
         return services.AddSingleton<IPaymentProvider, GatewayPaymentProvider>();

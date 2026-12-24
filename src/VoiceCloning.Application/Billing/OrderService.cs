@@ -1,4 +1,3 @@
-using System.Net.Mail;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using VoiceCloning.Application.Common;
@@ -31,8 +30,6 @@ public sealed class OrderService(
     IPaymentOrderRepository orders, IPaymentProvider payments, WalletService wallet, SubscriptionService subscriptions, IUnitOfWork unitOfWork,
     IOptions<BillingOptions> options, TimeProvider clock, ILogger<OrderService> logger)
 {
-    private const int MaxEmailLength = 254;
-
     /// <summary>Tokens come from the settings. The payment provider knows the prices, because it is what charges them.</summary>
     public async Task<IReadOnlyList<TokenPackage>> GetPackagesAsync(CancellationToken ct)
     {
@@ -60,7 +57,7 @@ public sealed class OrderService(
     public async Task<Checkout> CreateAsync(User user, NewOrder request, CancellationToken ct)
     {
         var email = string.IsNullOrWhiteSpace(request.Email) ? user.Email : request.Email.Trim();
-        if (!IsEmail(email))
+        if (!EmailAddress.IsValid(email))
         {
             throw AppException.Validation("email_invalid", "An email for the receipt is needed.");
         }
@@ -208,8 +205,4 @@ public sealed class OrderService(
         var separator = returnUrl.Query.Length > 0 ? '&' : '?';
         return new Uri($"{returnUrl.GetLeftPart(UriPartial.Query)}{separator}order={orderId}");
     }
-
-    private static bool IsEmail(string? value) =>
-        value is { Length: <= MaxEmailLength } && MailAddress.TryCreate(value, out var address)
-        && address.Address == value && address.Host.Contains('.');
 }

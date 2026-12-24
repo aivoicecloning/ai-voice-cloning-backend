@@ -4,6 +4,7 @@ using VoiceCloning.Application.Billing;
 using VoiceCloning.Application.Gateway;
 using VoiceCloning.Application.Identity;
 using VoiceCloning.Application.Speech;
+using VoiceCloning.Application.Support;
 using VoiceCloning.Application.Voices;
 
 namespace VoiceCloning.Application;
@@ -27,5 +28,6 @@ public static class DependencyInjection
             .AddScoped<SpeechJobPublisher>()
             .AddScoped<SpeechJobProcessor>()
             .AddScoped<SpeechJobRecovery>()
+            .AddScoped<SupportService>()
             .AddScoped<AnalyticsService>();
 }

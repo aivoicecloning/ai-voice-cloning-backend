@@ -96,3 +96,13 @@ public sealed record CheckoutResponse(Guid OrderId, Uri Url);
 
 public sealed record TrackEventRequest(
     [Required] string Name, [Required] string Path, string? Locale, string? Referrer, Guid VisitorId);
+
+/// <param name="Email">Needed when the account has none.</param>
+public sealed record SupportRequest(
+    [Required] string Subject, [Required] string Message, string? Email, IFormFile[]? Images);
+
+/// <param name="Images">How many there are.</param>
+public sealed record SupportMessageResponse(Guid Id, string Email, string Subject, string Text, int Images, DateTimeOffset CreatedAt);
+
+/// <param name="Country">Two letters, or null when it is not known.</param>
+public sealed record RegionResponse(string? Country);
