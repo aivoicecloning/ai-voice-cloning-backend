@@ -57,8 +57,10 @@ public sealed class SpeechService(
 
         var voice = await voices.GetAvailableAsync(command.VoiceId, userId, ct);
         var text = await TakeTextAsync(project.Id, command.TextId, words, ct);
+        var language = command.Language ?? voice.Language;
+        var number = await jobs.GetNextNumberAsync(text.Id, language, ct);
         var job = SpeechJob.Create(
-            userId, text, voice.Id, voice.Name, command.Language ?? voice.Language, command.AllowExternal,
+            userId, text, voice.Id, voice.Name, language, number, command.AllowExternal,
             cost: words.Length, clock.GetUtcNow());
 
         if (!await wallet.TryChargeAsync(userId, job.Id, job.Cost, ct))
@@ -140,16 +142,20 @@ public sealed class SpeechService(
         await DeleteFinishedAsync(await jobs.ListByTextsAsync([textId], ct), ct);
 
     /// <summary>
-    /// Gives the recordings of the texts to another text. Saved by the caller. A recording that is being made must not
-    /// be touched: its worker would not be able to save the result.
+    /// Gives the recordings of the texts to one of them, where they are numbered after its own ones. Saved by the caller.
+    /// A recording that is being made must not be touched: its worker would not be able to save the result.
     /// </summary>
     public async Task MoveAsync(IReadOnlyCollection<Guid> textIds, ProjectText target, CancellationToken ct)
     {
         var moved = await jobs.ListByTextsAsync(textIds, ct);
         RequireFinished(moved);
-        foreach (var job in moved)
+        foreach (var sameLanguage in moved.GroupBy(job => job.Language))
         {
-            job.MoveTo(target);
+            var number = sameLanguage.Where(job => job.TextId == target.Id).Max(job => (int?)job.Number) ?? 0;
+            foreach (var job in sameLanguage.Where(job => job.TextId != target.Id).OrderBy(job => job.CreatedAt))
+            {
+                job.MoveTo(target, ++number);
+            }
         }
 
         if (moved.Count > 0)

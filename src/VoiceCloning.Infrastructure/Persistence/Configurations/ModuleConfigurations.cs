@@ -55,11 +55,13 @@ internal sealed class SpeechJobConfiguration : IEntityTypeConfiguration<SpeechJo
         builder.Property<uint>("Version").IsRowVersion();
         // Nobody reads it any more. The version before this one cannot be started again without the column.
         builder.Property<bool>("Translate");
+        // The version before this one does not know the column.
+        builder.Property(j => j.Number).HasDefaultValue(1).HasSentinel(0);
         builder.HasIndex(j => new { j.UserId, j.CreatedAt });
         builder.HasIndex(j => new { j.ProjectId, j.CreatedAt });
         // Recordings have files, so they are deleted one by one before their project.
         builder.HasOne<Project>().WithMany().HasForeignKey(j => j.ProjectId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<ProjectText>().WithMany().HasForeignKey(j => j.TextId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(j => j.Source).WithMany().HasForeignKey(j => j.TextId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(j => new { j.Status, j.UpdatedAt });
     }
 }

@@ -237,6 +237,42 @@ public sealed class ProjectTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Recordings_are_called_after_their_text_and_numbered_in_every_language()
+    {
+        await _client.SignInAsync();
+        var projectId = await CreateAsync("Podcast");
+        var voiceId = await _client.CreateVoiceAsync();
+        var path = $"api/projects/{projectId}/texts";
+        var textId = await AddTextAsync(projectId, "Hello");
+        async Task<string> OrderAsync(string id, string text, string language)
+        {
+            var job = await SpeakAsync(new { voiceId, text, language, allowExternal = false, projectId, textId = id });
+            Assert.Equal(text, job["title"]!.GetValue<string>());
+            await _client.WaitUntilFinishedAsync(IdOf(job));
+            return IdOf(job);
+        }
+        async Task<string[]> NamesAsync(string query = "") =>
+            [.. (await ApiClient.ReadAsync(await _client.Http.GetAsync($"api/speech?projectId={projectId}{query}")))["items"]!
+                .AsArray().Select(job => $"{job!["title"]}-{job["language"]}-{job["number"]}")];
+
+        var first = await OrderAsync(textId, "Hello", "en");
+        await OrderAsync(textId, "Hello", "en");
+        await OrderAsync(textId, "Hello", "ru");
+        Assert.Equal(["Hello-ru-1", "Hello-en-2", "Hello-en-1"], await NamesAsync());
+
+        await _client.Http.PutAsJsonAsync($"{path}/{textId}/name", new { name = "Greeting" });
+        await _client.Http.DeleteAsync($"api/speech/{first}");
+        Assert.Equal(["Greeting-ru-1", "Greeting-en-2"], await NamesAsync());
+        Assert.Equal(2, (await NamesAsync("&search=greet")).Length);
+
+        var otherId = await AddTextAsync(projectId, "Bye");
+        await OrderAsync(otherId, "Bye", "en");
+        await ApiClient.ReadAsync(
+            await _client.Http.PostAsJsonAsync($"{path}/merge", new { textIds = new[] { textId, otherId } }));
+        Assert.Equal(["Greeting-en-3", "Greeting-ru-1", "Greeting-en-2"], await NamesAsync());
+    }
+
+    [Fact]
     public async Task Voiced_texts_are_voiced_again_only_on_request()
     {
         await _client.SignInAsync();

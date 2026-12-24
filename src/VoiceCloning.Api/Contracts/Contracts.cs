@@ -32,13 +32,15 @@ public sealed class CreateVoiceRequest
 public sealed record CreateSpeechRequest(
     Guid VoiceId, [Required] string Text, string? Language, bool AllowExternal, Guid? ProjectId, Guid? TextId);
 
+/// <param name="Title">What the text is called now.</param>
+/// <param name="Number">Counts the recordings of the text in this language.</param>
 public sealed record SpeechResponse(
-    Guid Id, Guid ProjectId, Guid TextId, string VoiceName, string Text, string? TranslatedText, string Language,
+    Guid Id, Guid ProjectId, Guid TextId, string Title, int Number, string VoiceName, string Text, string? TranslatedText, string Language,
     SpeechJobStatus Status, int Cost, bool UsedFallback, string? ErrorCode, DateTimeOffset CreatedAt)
 {
     public static SpeechResponse From(SpeechJob job) => new(
-        job.Id, job.ProjectId, job.TextId, job.VoiceName, job.Text, job.TranslatedText, job.Language, job.Status, job.Cost,
-        job.UsedFallback, job.ErrorCode, job.CreatedAt);
+        job.Id, job.ProjectId, job.TextId, job.Source!.Title, job.Number, job.VoiceName, job.Text, job.TranslatedText,
+        job.Language, job.Status, job.Cost, job.UsedFallback, job.ErrorCode, job.CreatedAt);
 }
 
 public sealed record ProjectNameRequest([Required] string Name);

@@ -8,6 +8,12 @@ public sealed class SpeechJob
     public Guid UserId { get; private set; }
     public Guid ProjectId { get; private set; }
     public Guid TextId { get; private set; }
+
+    /// <summary>Null when it was not asked for together with the recording.</summary>
+    public ProjectText? Source { get; private set; }
+
+    /// <summary>Counts the recordings of the text in this language. The others keep theirs when one is deleted.</summary>
+    public int Number { get; private set; }
     public Guid VoiceId { get; private set; }
 
     /// <summary>Copied from the voice so that history stays readable after the voice is deleted.</summary>
@@ -40,7 +46,7 @@ public sealed class SpeechJob
     public bool IsFinished => Status is SpeechJobStatus.Completed or SpeechJobStatus.Failed;
 
     public static SpeechJob Create(
-        Guid userId, ProjectText text, Guid voiceId, string voiceName, string language, bool allowExternal, int cost,
+        Guid userId, ProjectText text, Guid voiceId, string voiceName, string language, int number, bool allowExternal, int cost,
         DateTimeOffset now) =>
         new()
         {
@@ -48,6 +54,8 @@ public sealed class SpeechJob
             UserId = userId,
             ProjectId = text.ProjectId,
             TextId = text.Id,
+            Source = text,
+            Number = number,
             VoiceId = voiceId,
             VoiceName = voiceName,
             Text = text.Text,
@@ -61,7 +69,12 @@ public sealed class SpeechJob
         };
 
     /// <summary>The texts were merged.</summary>
-    public void MoveTo(ProjectText text) => TextId = text.Id;
+    public void MoveTo(ProjectText text, int number)
+    {
+        TextId = text.Id;
+        Source = text;
+        Number = number;
+    }
 
     public void Start(DateTimeOffset now)
     {

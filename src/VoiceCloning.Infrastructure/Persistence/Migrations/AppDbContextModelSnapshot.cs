@@ -366,6 +366,11 @@ namespace VoiceCloning.Infrastructure.Persistence.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
 
+                    b.Property<int>("Number")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uuid");
 
@@ -484,11 +489,13 @@ namespace VoiceCloning.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("VoiceCloning.Domain.Speech.ProjectText", null)
+                    b.HasOne("VoiceCloning.Domain.Speech.ProjectText", "Source")
                         .WithMany()
                         .HasForeignKey("TextId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Source");
                 });
 #pragma warning restore 612, 618
         }

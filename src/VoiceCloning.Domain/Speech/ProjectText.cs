@@ -3,6 +3,9 @@ namespace VoiceCloning.Domain.Speech;
 /// <summary>A text of a project. It can be voiced many times, and it keeps all its recordings.</summary>
 public sealed class ProjectText
 {
+    /// <summary>Enough to recognise a text.</summary>
+    private const int TitleLength = 80;
+
     private ProjectText() { }
 
     public Guid Id { get; private set; }
@@ -11,6 +14,9 @@ public sealed class ProjectText
 
     /// <summary>Null until the person names the text. Then lists show its first words.</summary>
     public string? Name { get; private set; }
+
+    /// <summary>What the text is called in lists.</summary>
+    public string Title => Name ?? Text[..Math.Min(Text.Length, TitleLength)];
 
     public DateTimeOffset CreatedAt { get; private set; }
 

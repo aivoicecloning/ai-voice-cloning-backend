@@ -44,6 +44,7 @@ public sealed class MigrationTests : IAsyncLifetime
         var texts = await db.ProjectTexts.ToListAsync();
         Assert.Equal(2, texts.Count);
         Assert.All(texts, t => Assert.NotNull(t.VoicedAt));
+        Assert.Equal([1, 1, 2], jobs.Select(j => j.Number).Order());
         Assert.All(jobs, j => Assert.Equal(j.ProjectId, texts.Single(t => t.Id == j.TextId).ProjectId));
     }
 }

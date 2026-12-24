@@ -8,7 +8,7 @@ namespace VoiceCloning.Infrastructure.Persistence.Repositories;
 internal sealed class SpeechJobRepository(AppDbContext db) : ISpeechJobRepository
 {
     public Task<SpeechJob?> FindAsync(Guid id, CancellationToken ct) =>
-        db.SpeechJobs.FirstOrDefaultAsync(j => j.Id == id, ct);
+        db.SpeechJobs.Include(j => j.Source).FirstOrDefaultAsync(j => j.Id == id, ct);
 
     public async Task<Page<SpeechJob>> ListAsync(
         Guid userId, Guid? projectId, Guid? textId, string? search, int skip, int take, CancellationToken ct)
@@ -23,11 +23,12 @@ internal sealed class SpeechJobRepository(AppDbContext db) : ISpeechJobRepositor
         {
             var words = search.ToLowerInvariant();
             owned = owned.Where(j => j.Text.ToLower().Contains(words)
+                || (j.Source!.Name != null && j.Source.Name.ToLower().Contains(words))
                 || j.VoiceName.ToLower().Contains(words)
                 || (j.TranslatedText != null && j.TranslatedText.ToLower().Contains(words)));
         }
 
-        var items = await owned.OrderByDescending(j => j.CreatedAt).Skip(skip).Take(take).ToListAsync(ct);
+        var items = await owned.Include(j => j.Source).OrderByDescending(j => j.CreatedAt).Skip(skip).Take(take).ToListAsync(ct);
         return new Page<SpeechJob>(items, await owned.CountAsync(ct));
     }
 
@@ -47,6 +48,11 @@ internal sealed class SpeechJobRepository(AppDbContext db) : ISpeechJobRepositor
             .OrderBy(j => j.CreatedAt)
             .Select(j => new SpeechJobSummary(j.Id, j.TextId, j.VoiceName, j.Language, j.Status, j.CreatedAt))
             .ToListAsync(ct);
+
+    public async Task<int> GetNextNumberAsync(Guid textId, string language, CancellationToken ct) =>
+        1 + (await db.SpeechJobs
+            .Where(j => j.TextId == textId && j.Language == language)
+            .MaxAsync(j => (int?)j.Number, ct) ?? 0);
 
     public Task<int> CountActiveAsync(Guid userId, CancellationToken ct) =>
         db.SpeechJobs.CountAsync(

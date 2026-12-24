@@ -5,7 +5,10 @@ namespace VoiceCloning.Application.Speech;
 
 public interface ISpeechJobRepository
 {
+    /// <summary>Together with its text.</summary>
     Task<SpeechJob?> FindAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Together with their texts.</summary>
     Task<Page<SpeechJob>> ListAsync(
         Guid userId, Guid? projectId, Guid? textId, string? search, int skip, int take, CancellationToken ct);
     Task<IReadOnlyList<SpeechJob>> ListAllAsync(Guid userId, CancellationToken ct);
@@ -14,6 +17,9 @@ public interface ISpeechJobRepository
 
     /// <summary>The recordings of a project without their words, oldest first.</summary>
     Task<IReadOnlyList<SpeechJobSummary>> ListSummariesAsync(Guid projectId, CancellationToken ct);
+
+    /// <summary>The number for a new recording of the text in the language.</summary>
+    Task<int> GetNextNumberAsync(Guid textId, string language, CancellationToken ct);
     Task<int> CountActiveAsync(Guid userId, CancellationToken ct);
 
     /// <summary>Jobs left in the given state since before the moment, oldest first.</summary>
