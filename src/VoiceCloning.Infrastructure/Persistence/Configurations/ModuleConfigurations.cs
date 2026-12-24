@@ -108,6 +108,17 @@ internal sealed class LedgerEntryConfiguration : IEntityTypeConfiguration<Ledger
     }
 }
 
+internal sealed class SubscriptionConfiguration : IEntityTypeConfiguration<Subscription>
+{
+    public void Configure(EntityTypeBuilder<Subscription> builder)
+    {
+        builder.ToTable("subscriptions", "billing");
+        builder.Property(s => s.Id).ValueGeneratedNever();
+        builder.Property(s => s.PackageId).HasMaxLength(50);
+        builder.HasIndex(s => s.UserId);
+    }
+}
+
 internal sealed class PaymentOrderConfiguration : IEntityTypeConfiguration<PaymentOrder>
 {
     public void Configure(EntityTypeBuilder<PaymentOrder> builder)

@@ -16,8 +16,15 @@ internal sealed class GatewayPaymentProvider(
     public const string ClientName = "payment-gateway";
     private const string PricesKey = "payment-gateway-prices";
 
-    /// <summary>The same code in the answers of the gateway and of this API.</summary>
-    private const string EmailRefused = "email_refused";
+    /// <summary>Refusals the buyer can do something about, with the same codes in the answers of this API.</summary>
+    private static readonly Dictionary<string, (ErrorKind Kind, string Message)> Refusals = new()
+    {
+        ["email_refused"] = (ErrorKind.Validation, "The payment system does not accept this email."),
+        ["promo_refused"] = (ErrorKind.Validation, "There is no such promo code, or it has expired."),
+        ["promo_not_allowed"] = (ErrorKind.Validation, "Promo codes do not work for this package."),
+        ["already_subscribed"] = (ErrorKind.Conflict, "The current subscription must be canceled first."),
+    };
+
     private static readonly TimeSpan PricesLifetime = TimeSpan.FromMinutes(1);
 
     /// <summary>The last known prices, for the time when the gateway does not answer.</summary>
@@ -35,7 +42,7 @@ internal sealed class GatewayPaymentProvider(
         try
         {
             var plans = await SendAsync<PlanList>(new HttpRequestMessage(HttpMethod.Get, "v1/plans"), ct);
-            _lastPrices = plans.Items.ToDictionary(p => p.Code, p => new PackagePrice(p.Price, p.Currency));
+            _lastPrices = plans.Items.ToDictionary(p => p.Code, p => new PackagePrice(p.Price, p.Currency, ToMonths(p.Periodicity), p.AllowsPromo));
         }
         catch (AppException) when (_lastPrices is not null)
         {
@@ -57,6 +64,7 @@ internal sealed class GatewayPaymentProvider(
                 planCode = order.PackageId,
                 reference = order.Id,
                 locale = payer.Locale,
+                promoCode = payer.PromoCode,
                 direct = true,
             }),
         };
@@ -82,6 +90,19 @@ internal sealed class GatewayPaymentProvider(
         };
     }
 
+    /// <summary>The gateway repeats a cancellation by itself when the payment system does not answer.</summary>
+    public Task CancelSubscriptionAsync(Guid id, CancellationToken ct) =>
+        SendAsync<SubscriptionAnswer>(new HttpRequestMessage(HttpMethod.Post, $"v1/subscriptions/{id}/cancel"), ct);
+
+    /// <summary>A period that is not sold here fits no package.</summary>
+    private static int ToMonths(string? periodicity) => periodicity switch
+    {
+        "oneTime" => 0,
+        "monthly" => 1,
+        "year" => 12,
+        _ => -1,
+    };
+
     private async Task<T> SendAsync<T>(HttpRequestMessage request, CancellationToken ct)
     {
         using (request)
@@ -95,9 +116,10 @@ internal sealed class GatewayPaymentProvider(
                 }
 
                 var answer = await response.Content.ReadAsStringAsync(ct);
-                if (response.StatusCode == HttpStatusCode.BadRequest && ReadCode(answer) == EmailRefused)
+                if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict
+                    && ReadCode(answer) is { } code && Refusals.TryGetValue(code, out var refusal))
                 {
-                    throw AppException.Validation(EmailRefused, "The payment system does not accept this email.");
+                    throw new AppException(refusal.Kind, code, refusal.Message);
                 }
 
                 logger.LogError(
@@ -121,7 +143,9 @@ internal sealed class GatewayPaymentProvider(
 
     private sealed record PlanList(IReadOnlyList<Plan> Items);
 
-    private sealed record Plan(string Code, decimal Price, string Currency);
+    private sealed record Plan(string Code, decimal Price, string Currency, string? Periodicity, bool AllowsPromo);
+
+    private sealed record SubscriptionAnswer(Guid Id);
 
     private sealed record CheckoutAnswer(string Id, Uri Url, string Status, string? PaymentStatus);
 }

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using VoiceCloning.Application.Billing;
 using VoiceCloning.Application.Speech;
 using VoiceCloning.Domain.Speech;
 using VoiceCloning.Domain.Voices;
@@ -6,7 +7,8 @@ using VoiceCloning.Domain.Voices;
 namespace VoiceCloning.Api.Contracts;
 
 public sealed record SessionResponse(
-    bool IsGuest, string? Email, string? DisplayName, int Balance, int MaxCharacters, bool IsAdmin);
+    bool IsGuest, string? Email, string? DisplayName, int Balance, int MaxCharacters, bool IsAdmin,
+    SubscriptionView? Subscription);
 
 /// <summary>One of the two. Google gives an ID token to its own offer and an access token to our button.</summary>
 public sealed record GoogleSignInRequest(string? IdToken, string? AccessToken);
@@ -72,7 +74,7 @@ public sealed record TextWithRecordingsResponse(
 /// <param name="Email">Needed when the account has none or the payment system refuses the one it has.</param>
 public sealed record CreateOrderRequest(
     [Required] string PackageId, [Required, MaxLength(300)] string ReturnPath, string? Email,
-    [MaxLength(10)] string? Locale);
+    [MaxLength(10)] string? Locale, string? PromoCode = null);
 
 public sealed record CheckoutResponse(Guid OrderId, Uri Url);
 

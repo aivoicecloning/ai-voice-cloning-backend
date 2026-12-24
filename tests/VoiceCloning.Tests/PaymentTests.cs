@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using VoiceCloning.Application.Billing;
 
 namespace VoiceCloning.Tests;
 
@@ -31,6 +32,10 @@ public sealed class PaidApiFactory : ApiFactory
 internal sealed class FakePaymentGateway : HttpMessageHandler
 {
     public const string RefusedEmail = "seller@example.com";
+    public const string RefusedPromo = "EXPIRED";
+
+    public bool IsDown { get; set; }
+    public ConcurrentBag<string> Canceled { get; } = [];
 
     private readonly ConcurrentDictionary<string, (string Status, string PaymentStatus)> _checkouts = new();
 
@@ -50,11 +55,26 @@ internal sealed class FakePaymentGateway : HttpMessageHandler
             {
                 items = new[]
                 {
-                    new { code = "start", price = 6.50, currency = "EUR" },
-                    new { code = "studio", price = 70.00, currency = "EUR" },
-                    new { code = "unknown-here", price = 1.00, currency = "EUR" },
+                    new { code = "payg", price = 6.50, currency = "EUR", periodicity = "oneTime", allowsPromo = false },
+                    new { code = "studio-month", price = 40.00, currency = "EUR", periodicity = "monthly", allowsPromo = true },
+                    new { code = "studio-year", price = 336.00, currency = "EUR", periodicity = "year", allowsPromo = true },
+                    // Sold for another period than the page says.
+                    new { code = "start-year", price = 5.00, currency = "EUR", periodicity = "monthly", allowsPromo = false },
+                    new { code = "unknown-here", price = 1.00, currency = "EUR", periodicity = "oneTime", allowsPromo = false },
                 },
             });
+        }
+
+        if (path.EndsWith("/cancel"))
+        {
+            if (IsDown)
+            {
+                return new HttpResponseMessage(HttpStatusCode.BadGateway) { Content = JsonContent.Create(new { code = "provider_rejected" }) };
+            }
+
+            var id = path.Split('/')[^2];
+            Canceled.Add(id);
+            return Answer(new { id });
         }
 
         if (request.Method == HttpMethod.Post)
@@ -63,6 +83,11 @@ internal sealed class FakePaymentGateway : HttpMessageHandler
             if (body["email"]!.GetValue<string>() == RefusedEmail)
             {
                 return new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = JsonContent.Create(new { code = "email_refused" }) };
+            }
+
+            if (body["promoCode"]?.GetValue<string>() == RefusedPromo)
+            {
+                return new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = JsonContent.Create(new { code = "promo_refused" }) };
             }
 
             var order = body["reference"]!.GetValue<string>();
@@ -87,7 +112,8 @@ internal sealed class FakePaymentGateway : HttpMessageHandler
 public sealed class PaymentTests(PaidApiFactory factory) : IClassFixture<PaidApiFactory>
 {
     private const int SignUpBonus = 3000;
-    private const int StartTokens = 50_000;
+    private const int StartTokens = 1_000_000;
+    private const int MonthlyTokens = 700_000;
 
     [Fact]
     public async Task Prices_come_from_the_gateway_and_tokens_from_the_settings()
@@ -95,9 +121,12 @@ public sealed class PaymentTests(PaidApiFactory factory) : IClassFixture<PaidApi
         var packages = (await ApiClient.ReadAsync(await factory.CreateClient().GetAsync("api/billing/packages"))).AsArray();
 
         Assert.Equal(
-            [("start", StartTokens, 6.50m, "EUR"), ("studio", 1_000_000, 70m, "EUR")],
-            packages.Select(p => (p!["id"]!.GetValue<string>(), p["tokens"]!.GetValue<int>(),
-                p["price"]!.GetValue<decimal>(), p["currency"]!.GetValue<string>())));
+            [
+                ("studio-month", MonthlyTokens, 1, 40m, true), ("studio-year", MonthlyTokens, 12, 336m, true),
+                ("payg", StartTokens, 0, 6.50m, false),
+            ],
+            packages.Select(p => (p!["id"]!.GetValue<string>(), p["tokens"]!.GetValue<int>(), p["months"]!.GetValue<int>(),
+                p["price"]!.GetValue<decimal>(), p["acceptsPromo"]!.GetValue<bool>())));
     }
 
     [Fact]
@@ -112,7 +141,7 @@ public sealed class PaymentTests(PaidApiFactory factory) : IClassFixture<PaidApi
         // A made-up session is not a session.
         var forger = factory.CreateClient();
         forger.DefaultRequestHeaders.Add("Cookie", "session=" + Convert.ToBase64String(new byte[64]));
-        var body = new { packageId = "start", returnPath = "/app", email = "forger@example.com" };
+        var body = new { packageId = "payg", returnPath = "/app", email = "forger@example.com" };
         await ApiClient.AssertErrorAsync(await forger.PostAsJsonAsync("api/billing/orders", body), 401, "sign_in_required");
     }
 
@@ -122,7 +151,7 @@ public sealed class PaymentTests(PaidApiFactory factory) : IClassFixture<PaidApi
         var (client, _) = await SignInAsync();
         var body = new
         {
-            packageId = "start", returnPath = "/ru/app?project=1", locale = "ru",
+            packageId = "payg", returnPath = "/ru/app?project=1", locale = "ru",
             userId = Guid.NewGuid(), price = 0.01, tokens = 999_999_999,
         };
         var answer = await ApiClient.ReadAsync(await client.Http.PostAsJsonAsync("api/billing/orders", body));
@@ -131,7 +160,7 @@ public sealed class PaymentTests(PaidApiFactory factory) : IClassFixture<PaidApi
         Assert.Equal($"https://card.test/{order}", answer["url"]!.GetValue<string>());
         var request = factory.Payments.Requests[order];
         Assert.EndsWith("@example.com", request["email"]!.GetValue<string>());
-        Assert.Equal(("start", "ru", true), (request["planCode"]!.GetValue<string>(), request["locale"]!.GetValue<string>(), request["direct"]!.GetValue<bool>()));
+        Assert.Equal(("payg", "ru", true), (request["planCode"]!.GetValue<string>(), request["locale"]!.GetValue<string>(), request["direct"]!.GetValue<bool>()));
         Assert.Equal($"http://localhost/ru/app?project=1&order={order}", request["returnUrl"]!.GetValue<string>());
         Assert.Null(request["price"]);
     }
@@ -214,7 +243,7 @@ public sealed class PaymentTests(PaidApiFactory factory) : IClassFixture<PaidApi
             "api/billing/notifications", new { type = "payment.succeeded" })).StatusCode);
         // Signed, but about somebody else or another package.
         Assert.Equal(HttpStatusCode.NotFound, await NotifyAsync("payment.succeeded", order, Guid.NewGuid().ToString()));
-        Assert.Equal(HttpStatusCode.NotFound, await NotifyAsync("payment.succeeded", order, user, package: "studio"));
+        Assert.Equal(HttpStatusCode.NotFound, await NotifyAsync("payment.succeeded", order, user, package: "studio-month"));
 
         Assert.Equal(SignUpBonus, await client.GetBalanceAsync());
     }
@@ -263,6 +292,161 @@ public sealed class PaymentTests(PaidApiFactory factory) : IClassFixture<PaidApi
         Assert.Equal(0, await client.GetBalanceAsync());
     }
 
+    [Fact]
+    public async Task Month_starts_with_all_tokens_and_the_rest_of_the_last_one_is_lost()
+    {
+        var (client, user) = await SignInAsync();
+        var (order, subscription) = await SubscribeAsync(client, user, "studio-month", DateTimeOffset.UtcNow.AddDays(-20), 1);
+        await SpeakAsync(client, 1000);
+        // Tokens of the subscription go first, those that do not expire stay.
+        Assert.Equal(SignUpBonus + MonthlyTokens - 1000, await client.GetBalanceAsync());
+
+        var renewal = Guid.NewGuid();
+        await PaySubscriptionAsync(order, user, "studio-month", subscription, renewal, DateTimeOffset.UtcNow, 1);
+        Assert.Equal(SignUpBonus + MonthlyTokens, await client.GetBalanceAsync());
+
+        await SpeakAsync(client, 10);
+        await PaySubscriptionAsync(order, user, "studio-month", subscription, renewal, DateTimeOffset.UtcNow, 1);
+        Assert.Equal(SignUpBonus + MonthlyTokens - 10, await client.GetBalanceAsync());
+    }
+
+    [Fact]
+    public async Task Unpaid_month_gives_nothing()
+    {
+        var (client, user) = await SignInAsync();
+        await SubscribeAsync(client, user, "studio-month", DateTimeOffset.UtcNow.AddDays(-40), 1);
+
+        Assert.Equal(SignUpBonus, await client.GetBalanceAsync());
+        Assert.Null((await SessionAsync(client))["subscription"]);
+    }
+
+    [Fact]
+    public async Task Paid_year_gives_tokens_month_by_month()
+    {
+        var (client, user) = await SignInAsync();
+        await SubscribeAsync(client, user, "studio-year", DateTimeOffset.UtcNow.AddDays(-100), 12);
+
+        Assert.Equal(SignUpBonus + MonthlyTokens, await client.GetBalanceAsync());
+        var view = (await SessionAsync(client))["subscription"]!;
+        Assert.Equal((MonthlyTokens, false), (view["tokensLeft"]!.GetValue<int>(), view["isCanceled"]!.GetValue<bool>()));
+        Assert.InRange(view["refillsAt"]!.GetValue<DateTimeOffset>(), DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddDays(31));
+    }
+
+    [Fact]
+    public async Task Simultaneous_recordings_do_not_spend_the_same_tokens()
+    {
+        var (client, user) = await SignInAsync();
+        await SubscribeAsync(client, user, "studio-month", DateTimeOffset.UtcNow, 1);
+        using var scope = factory.Services.CreateScope();
+
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(async _ =>
+        {
+            using var own = factory.Services.CreateScope();
+            Assert.True(await own.ServiceProvider.GetRequiredService<WalletService>().TryChargeAsync(Guid.Parse(user), Guid.NewGuid(), 80_000, default));
+        }));
+
+        Assert.Equal(SignUpBonus + MonthlyTokens - 640_000, await client.GetBalanceAsync());
+        var wallet = scope.ServiceProvider.GetRequiredService<WalletService>();
+        var job = Guid.NewGuid();
+        // 60,000 of the subscription and 1,000 of the bonus, and back.
+        Assert.True(await wallet.TryChargeAsync(Guid.Parse(user), job, 61_000, default));
+        Assert.Equal(SignUpBonus - 1000, await client.GetBalanceAsync());
+        Assert.False(await wallet.TryChargeAsync(Guid.Parse(user), Guid.NewGuid(), SignUpBonus, default));
+        await wallet.RefundAsync(Guid.Parse(user), job, default);
+        await wallet.RefundAsync(Guid.Parse(user), job, default);
+        Assert.Equal(SignUpBonus + 60_000, await client.GetBalanceAsync());
+    }
+
+    [Fact]
+    public async Task Canceled_subscription_works_until_the_end_and_another_one_can_be_bought()
+    {
+        var (client, user) = await SignInAsync();
+        var (_, subscription) = await SubscribeAsync(client, user, "studio-month", DateTimeOffset.UtcNow, 1);
+        await ApiClient.AssertErrorAsync(await OrderAsync(client, package: "studio-year"), 409, "already_subscribed");
+        Assert.Equal(HttpStatusCode.OK, (await OrderAsync(client)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.Http.DeleteAsync("api/billing/subscription")).StatusCode);
+
+        Assert.Contains(subscription.ToString(), factory.Payments.Canceled);
+        Assert.True((await SessionAsync(client))["subscription"]!["isCanceled"]!.GetValue<bool>());
+        Assert.Equal(SignUpBonus + MonthlyTokens, await client.GetBalanceAsync());
+        Assert.Equal(HttpStatusCode.OK, (await OrderAsync(client, package: "studio-year")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Account_is_not_deleted_while_its_payments_cannot_be_stopped()
+    {
+        // Its own API: the gateway is switched off here.
+        await using var own = new PaidApiFactory();
+        await ((IAsyncLifetime)own).InitializeAsync();
+        var tests = new PaymentTests(own);
+        var (client, user) = await tests.SignInAsync();
+        var (_, subscription) = await tests.SubscribeAsync(client, user, "studio-month", DateTimeOffset.UtcNow, 1);
+
+        own.Payments.IsDown = true;
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.Http.DeleteAsync("api/session/account")).StatusCode);
+        Assert.Equal(SignUpBonus + MonthlyTokens, await client.GetBalanceAsync());
+
+        own.Payments.IsDown = false;
+        Assert.Equal(HttpStatusCode.NoContent, (await client.Http.DeleteAsync("api/session/account")).StatusCode);
+        Assert.Contains(subscription.ToString(), own.Payments.Canceled);
+    }
+
+    [Fact]
+    public async Task Refund_of_the_current_payment_ends_the_subscription()
+    {
+        var (client, user) = await SignInAsync();
+        var first = Guid.NewGuid();
+        var (order, subscription) = await SubscribeAsync(client, user, "studio-month", DateTimeOffset.UtcNow.AddDays(-30), 1, first);
+        var second = Guid.NewGuid();
+        await PaySubscriptionAsync(order, user, "studio-month", subscription, second, DateTimeOffset.UtcNow, 1);
+
+        await SendAsync("payment.refunded", new { externalUserId = user, reference = order, planCode = "studio-month", isFull = true, subscriptionId = subscription, paymentId = first });
+        Assert.Equal(SignUpBonus + MonthlyTokens, await client.GetBalanceAsync());
+
+        await SendAsync("payment.refunded", new { externalUserId = user, reference = order, planCode = "studio-month", isFull = true, subscriptionId = subscription, paymentId = second });
+        Assert.Equal(SignUpBonus, await client.GetBalanceAsync());
+    }
+
+    [Fact]
+    public async Task Promo_code_reaches_the_gateway_only_for_packages_that_accept_it()
+    {
+        var (client, _) = await SignInAsync();
+
+        await ApiClient.AssertErrorAsync(await OrderAsync(client, promoCode: "MINUS20"), 400, "promo_not_allowed");
+        await ApiClient.AssertErrorAsync(await OrderAsync(client, package: "studio-year", promoCode: FakePaymentGateway.RefusedPromo), 400, "promo_refused");
+        var order = (await ApiClient.ReadAsync(await OrderAsync(client, package: "studio-year", promoCode: " MINUS20 ")))["orderId"]!.GetValue<string>();
+
+        Assert.Equal("MINUS20", factory.Payments.Requests[order]["promoCode"]!.GetValue<string>());
+    }
+
+    private async Task<(string Order, Guid Subscription)> SubscribeAsync(
+        ApiClient client, string user, string package, DateTimeOffset paidAt, int months, Guid? payment = null)
+    {
+        var order = (await ApiClient.ReadAsync(await OrderAsync(client, package: package)))["orderId"]!.GetValue<string>();
+        var subscription = Guid.NewGuid();
+        factory.Payments.SetState(order, "paid", "succeeded");
+        // Paid, but until when is not known yet.
+        Assert.Equal("pending", await StateAsync(client, order));
+        await PaySubscriptionAsync(order, user, package, subscription, payment ?? Guid.NewGuid(), paidAt, months);
+        Assert.Equal("paid", await StateAsync(client, order));
+        return (order, subscription);
+    }
+
+    private async Task PaySubscriptionAsync(
+        string order, string user, string package, Guid subscription, Guid payment, DateTimeOffset paidAt, int months) =>
+        Assert.Equal(HttpStatusCode.NoContent, await SendAsync("payment.succeeded", new
+        {
+            externalUserId = user, reference = order, planCode = package, subscriptionId = subscription, paymentId = payment,
+            paidAt, periodEnd = paidAt.AddMonths(months),
+        }));
+
+    private static async Task SpeakAsync(ApiClient client, int characters) =>
+        await ApiClient.ReadAsync(await client.CreateSpeechAsync(await client.CreateVoiceAsync(), new string('a', characters)));
+
+    private static async Task<JsonNode> SessionAsync(ApiClient client) =>
+        await ApiClient.ReadAsync(await client.Http.GetAsync("api/session"));
+
     private async Task<(ApiClient Client, string UserId)> SignInAsync()
     {
         var client = new ApiClient(factory);
@@ -272,8 +456,8 @@ public sealed class PaymentTests(PaidApiFactory factory) : IClassFixture<PaidApi
         return (client, factory.Payments.Requests[order]["externalUserId"]!.GetValue<string>());
     }
 
-    private static Task<HttpResponseMessage> OrderAsync(ApiClient client, string returnPath = "/app", string? email = null) =>
-        client.Http.PostAsJsonAsync("api/billing/orders", new { packageId = "start", returnPath, email });
+    private static Task<HttpResponseMessage> OrderAsync(ApiClient client, string returnPath = "/app", string? email = null, string package = "payg", string? promoCode = null) =>
+        client.Http.PostAsJsonAsync("api/billing/orders", new { packageId = package, returnPath, email, promoCode });
 
     private static async Task<string> CreateOrderAsync(ApiClient client) =>
         (await ApiClient.ReadAsync(await OrderAsync(client)))["orderId"]!.GetValue<string>();
@@ -282,10 +466,13 @@ public sealed class PaymentTests(PaidApiFactory factory) : IClassFixture<PaidApi
         (await ApiClient.ReadAsync(await client.Http.GetAsync($"api/billing/orders/{order}")))["state"]!.GetValue<string>();
 
     private async Task<HttpStatusCode> NotifyAsync(
-        string type, string order, string user, string package = "start", bool isFull = false, decimal? totalRefunded = null,
-        string secret = PaidApiFactory.SigningSecret, DateTimeOffset? at = null)
+        string type, string order, string user, string package = "payg", bool isFull = false, decimal? totalRefunded = null,
+        string secret = PaidApiFactory.SigningSecret, DateTimeOffset? at = null) =>
+        await SendAsync(type, new { externalUserId = user, reference = order, planCode = package, isFull, totalRefunded }, secret, at);
+
+    private async Task<HttpStatusCode> SendAsync(
+        string type, object data, string secret = PaidApiFactory.SigningSecret, DateTimeOffset? at = null)
     {
-        var data = new { externalUserId = user, reference = order, planCode = package, isFull, totalRefunded };
         var body = JsonSerializer.Serialize(new { id = Guid.NewGuid(), type, data });
         var timestamp = (at ?? DateTimeOffset.UtcNow).ToUnixTimeSeconds().ToString();
         var hash = HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes($"{timestamp}.{body}"));

@@ -19,4 +19,6 @@ internal sealed class TestPaymentProvider(IOptions<BillingOptions> options) : IP
             : throw new AppException(ErrorKind.Unavailable, "service_unavailable", "Payments are not set up.");
 
     public Task<OrderState> GetStateAsync(PaymentOrder order, CancellationToken ct) => Task.FromResult(OrderState.Pending);
+
+    public Task CancelSubscriptionAsync(Guid id, CancellationToken ct) => Task.CompletedTask;
 }

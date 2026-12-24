@@ -103,7 +103,7 @@ public sealed class SpeechJobProcessor(
         else
         {
             // Refund before the final status: if the process dies in between, the refund is not lost.
-            await wallet.RefundAsync(job.UserId, job.Id, job.Cost, ct);
+            await wallet.RefundAsync(job.UserId, job.Id, ct);
             job.Fail(errorCode, clock.GetUtcNow());
         }
 

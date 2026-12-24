@@ -12,7 +12,7 @@ public sealed record Checkout(Guid OrderId, Uri Url);
 /// <param name="Email">
 /// For the receipt. Asked from people whose account has no email or has one the payment system refuses.
 /// </param>
-public sealed record NewOrder(string PackageId, string? Email, string? Locale, Uri ReturnUrl);
+public sealed record NewOrder(string PackageId, string? Email, string? Locale, string? PromoCode, Uri ReturnUrl);
 
 public enum OrderState
 {
@@ -27,7 +27,7 @@ public enum OrderState
 public sealed record OrderView(OrderState State, int Tokens, bool IsTest);
 
 public sealed class OrderService(
-    IPaymentOrderRepository orders, IPaymentProvider payments, WalletService wallet, IUnitOfWork unitOfWork,
+    IPaymentOrderRepository orders, IPaymentProvider payments, WalletService wallet, SubscriptionService subscriptions, IUnitOfWork unitOfWork,
     IOptions<BillingOptions> options, TimeProvider clock, ILogger<OrderService> logger)
 {
     private const int MaxEmailLength = 254;
@@ -38,8 +38,13 @@ public sealed class OrderService(
         var packages = options.Value.Packages;
         return await payments.GetPricesAsync(ct) is not { } prices
             ? packages
-            : [.. packages.Where(p => prices.ContainsKey(p.Id))
-                .Select(p => p with { Price = prices[p.Id].Amount, Currency = prices[p.Id].Currency })];
+            : [.. packages
+                // A plan with another period would take money for something else than the page promises.
+                .Where(p => prices.TryGetValue(p.Id, out var price) && price.Months == p.Months)
+                .Select(p => p with
+                {
+                    Price = prices[p.Id].Amount, Currency = prices[p.Id].Currency, AcceptsPromo = prices[p.Id].AcceptsPromo,
+                })];
     }
 
     public async Task<Checkout> CreateAsync(User user, NewOrder request, CancellationToken ct)
@@ -52,13 +57,24 @@ public sealed class OrderService(
 
         var package = (await GetPackagesAsync(ct)).FirstOrDefault(p => p.Id == request.PackageId)
             ?? throw AppException.NotFound("Package");
+        var promoCode = string.IsNullOrWhiteSpace(request.PromoCode) ? null : request.PromoCode.Trim();
+        if (promoCode is not null && !package.AcceptsPromo)
+        {
+            throw AppException.Validation("promo_not_allowed", "Promo codes do not work for this package.");
+        }
+
+        if (package.Months > 0 && await subscriptions.WillBePaidAgainAsync(user.Id, ct))
+        {
+            throw new AppException(ErrorKind.Conflict, "already_subscribed", "The current subscription must be canceled first.");
+        }
+
         var order = new PaymentOrder(
-            user.Id, package.Id, package.Tokens, package.Price, package.Currency, clock.GetUtcNow());
+            user.Id, package.Id, package.Tokens, package.Months, package.Price, package.Currency, clock.GetUtcNow());
         orders.Add(order);
         await unitOfWork.SaveChangesAsync(ct);
 
         var returnUrl = AddOrder(request.ReturnUrl, order.Id);
-        var started = await payments.StartAsync(order, new Payer(email!, request.Locale), returnUrl, ct);
+        var started = await payments.StartAsync(order, new Payer(email!, request.Locale, promoCode), returnUrl, ct);
         order.StartCheckout(started.Id);
         await unitOfWork.SaveChangesAsync(ct);
         return new Checkout(order.Id, started.Url);
@@ -74,17 +90,31 @@ public sealed class OrderService(
         }
 
         var state = await payments.GetStateAsync(order, ct);
-        if (state == OrderState.Paid)
+        if (state != OrderState.Paid)
         {
-            await ConfirmPaidAsync(order, ct);
+            return View(state);
         }
 
+        if (order.Months > 0)
+        {
+            // Until when it is paid is known from the notification, which is already on its way.
+            return View(OrderState.Pending);
+        }
+
+        await ConfirmPaidAsync(order, null, ct);
         return View(state);
 
         OrderView View(OrderState current) => new(current, order.Tokens, payments.IsTest);
     }
 
-    public async Task HandleAsync(PaymentNotification notification, CancellationToken ct)
+    public Task HandleAsync(GatewayNotification notification, CancellationToken ct) => notification switch
+    {
+        PaymentNotification payment => HandleAsync(payment, ct),
+        CancellationNotification { SubscriptionId: var id } => subscriptions.MarkCanceledAsync(id, ct),
+        _ => throw new ArgumentOutOfRangeException(nameof(notification)),
+    };
+
+    private async Task HandleAsync(PaymentNotification notification, CancellationToken ct)
     {
         var order = await orders.FindAsync(notification.OrderId, ct);
         if (order is null || order.UserId != notification.UserId || order.PackageId != notification.PackageId)
@@ -95,7 +125,7 @@ public sealed class OrderService(
 
         if (notification.Refund is not { } refund)
         {
-            await ConfirmPaidAsync(order, ct);
+            await ConfirmPaidAsync(order, notification.Subscription, ct);
             return;
         }
 
@@ -103,6 +133,17 @@ public sealed class OrderService(
         {
             // Notifications can overtake each other. This one will be delivered again.
             throw new AppException(ErrorKind.Conflict, "order_not_paid", "The order has not been paid yet.");
+        }
+
+        if (notification.Subscription is { Id: { } subscriptionId, PaymentId: var paymentId })
+        {
+            // A part of the money is returned as a favour, the subscription goes on.
+            if (refund.TotalAmount is null)
+            {
+                await subscriptions.RevokeAsync(subscriptionId, paymentId, ct);
+            }
+
+            return;
         }
 
         var taken = await wallet.TakeBackPurchaseAsync(order, refund, ct);
@@ -117,13 +158,23 @@ public sealed class OrderService(
             throw AppException.NotFound("Order");
         }
 
-        await ConfirmPaidAsync(order, ct);
+        var now = clock.GetUtcNow();
+        await ConfirmPaidAsync(order, order.Months == 0 ? null : new PaidSubscription(order.Id, order.Id, now, now.AddMonths(order.Months)), ct);
     }
 
     /// <summary>Safe to call repeatedly: payment systems deliver the same notification more than once.</summary>
-    private async Task ConfirmPaidAsync(PaymentOrder order, CancellationToken ct)
+    private async Task ConfirmPaidAsync(PaymentOrder order, PaidSubscription? paid, CancellationToken ct)
     {
-        await wallet.CreditPurchaseAsync(order, ct);
+        if (paid is { Id: { } id, PaidAt: { } paidAt, PaidUntil: { } paidUntil })
+        {
+            // Renewals come with the order of the first payment.
+            await subscriptions.PayAsync(order, id, new SubscriptionPayment(paid.PaymentId, paidAt, paidUntil, order.Months), ct);
+        }
+        else
+        {
+            await wallet.CreditPurchaseAsync(order, ct);
+        }
+
         order.MarkPaid(clock.GetUtcNow());
         await unitOfWork.SaveChangesAsync(ct);
         logger.LogInformation("Order {OrderId} paid, {Tokens} tokens credited", order.Id, order.Tokens);

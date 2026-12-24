@@ -12,7 +12,7 @@ namespace VoiceCloning.Api.Controllers;
 
 [ApiController]
 [Route("api/billing")]
-public sealed class BillingController(OrderService orders, CurrentUser currentUser) : ControllerBase
+public sealed class BillingController(OrderService orders, SubscriptionService subscriptions, CurrentUser currentUser) : ControllerBase
 {
     private const int MaxNotificationBytes = 64 * 1024;
 
@@ -32,7 +32,7 @@ public sealed class BillingController(OrderService orders, CurrentUser currentUs
 
         var returnUrl = new Uri(new Uri($"{Request.Scheme}://{Request.Host}"), request.ReturnPath);
         var checkout = await orders.CreateAsync(
-            user, new NewOrder(request.PackageId, request.Email, request.Locale, returnUrl), ct);
+            user, new NewOrder(request.PackageId, request.Email, request.Locale, request.PromoCode, returnUrl), ct);
         return new CheckoutResponse(checkout.OrderId, checkout.Url);
     }
 
@@ -40,6 +40,15 @@ public sealed class BillingController(OrderService orders, CurrentUser currentUs
     [HttpGet("orders/{id:guid}")]
     public async Task<OrderView> GetOrder(Guid id, CancellationToken ct) =>
         await orders.GetAsync(id, (await currentUser.GetSignedInAsync(ct)).Id, ct);
+
+    /// <summary>Stops the payments. The tokens stay until the end of the paid time.</summary>
+    [HttpDelete("subscription")]
+    [EnableRateLimiting(Policies.Expensive)]
+    public async Task<NoContentResult> CancelSubscription(CancellationToken ct)
+    {
+        await subscriptions.CancelAsync((await currentUser.GetSignedInAsync(ct)).Id, ct);
+        return NoContent();
+    }
 
     /// <summary>Available only while test payments are enabled.</summary>
     [HttpPost("orders/{id:guid}/test-payment")]

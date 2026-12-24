@@ -8,10 +8,12 @@ namespace VoiceCloning.Application.Identity;
 /// <summary>Removes a person's voices, recordings and account. Voice samples are biometric data, so files go first.</summary>
 public sealed class UserDataEraser(
     VoiceService voices, SpeechService speech, ProjectService projects, IWalletRepository wallets,
-    IUserRepository users, ILogger<UserDataEraser> logger)
+    SubscriptionService subscriptions, IUserRepository users, ILogger<UserDataEraser> logger)
 {
     public async Task EraseAsync(Guid userId, CancellationToken ct)
     {
+        // Must succeed first: nobody could stop the payments of an account that does not exist.
+        await subscriptions.CancelAsync(userId, ct);
         await speech.DeleteAllAsync(userId, ct);
         await projects.DeleteAllAsync(userId, ct);
         await voices.DeleteAllAsync(userId, ct);

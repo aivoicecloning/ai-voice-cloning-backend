@@ -93,6 +93,9 @@ namespace VoiceCloning.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ReferenceId")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("SubscriptionAmount")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -129,6 +132,9 @@ namespace VoiceCloning.Infrastructure.Persistence.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)");
 
+                    b.Property<int>("Months")
+                        .HasColumnType("integer");
+
                     b.Property<string>("PackageId")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -160,6 +166,50 @@ namespace VoiceCloning.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("orders", "billing");
+                });
+
+            modelBuilder.Entity("VoiceCloning.Domain.Billing.Subscription", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("CanceledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("MonthStart")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("MonthlyTokens")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PackageId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid>("PaymentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("PeriodEnd")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("PeriodMonths")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("PeriodStart")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("TokensLeft")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("subscriptions", "billing");
                 });
 
             modelBuilder.Entity("VoiceCloning.Domain.Billing.Wallet", b =>

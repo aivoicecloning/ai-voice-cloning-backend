@@ -4,10 +4,97 @@ using VoiceCloning.Domain.Billing;
 
 namespace VoiceCloning.Infrastructure.Persistence.Repositories;
 
-internal sealed class WalletRepository(AppDbContext db) : IWalletRepository
+internal sealed class WalletRepository(AppDbContext db, TimeProvider clock) : IWalletRepository
 {
-    public Task<int> GetBalanceAsync(Guid userId, CancellationToken ct) =>
-        db.Wallets.Where(w => w.UserId == userId).Select(w => w.Balance).FirstOrDefaultAsync(ct);
+    public async Task<int> GetBalanceAsync(Guid userId, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var bought = await db.Wallets.Where(w => w.UserId == userId).Select(w => w.Balance).FirstOrDefaultAsync(ct);
+        var subscriptions = await db.Subscriptions.AsNoTracking()
+            .Where(s => s.UserId == userId && s.PeriodEnd > now).ToListAsync(ct);
+        return bought + subscriptions.Sum(s => s.GetTokens(now));
+    }
+
+    public async Task<LedgerResult> ChargeAsync(Guid userId, Guid jobId, int tokens, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var now = clock.GetUtcNow();
+        if (!await AddEntryAsync(userId, LedgerEntryType.SpeechCharge, jobId, now, ct))
+        {
+            return LedgerResult.AlreadyApplied;
+        }
+
+        var subscriptions = await LockSubscriptionsAsync(userId, now, ct);
+        // The one that ends first loses its tokens first.
+        var taken = subscriptions.OrderBy(s => s.PeriodEnd).Aggregate(0, (sum, s) => sum + s.Take(tokens - sum, now));
+        var rest = tokens - taken;
+        if (rest > 0 && await db.Wallets.Where(w => w.UserId == userId && w.Balance >= rest)
+            .ExecuteUpdateAsync(set => set.SetProperty(w => w.Balance, w => w.Balance - rest), ct) == 0)
+        {
+            Forget(subscriptions);
+            return LedgerResult.InsufficientFunds;
+        }
+
+        await FinishAsync(LedgerEntryType.SpeechCharge, jobId, -rest, -taken, subscriptions, ct);
+        await transaction.CommitAsync(ct);
+        return LedgerResult.Applied;
+    }
+
+    public async Task RefundAsync(Guid userId, Guid jobId, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var now = clock.GetUtcNow();
+        var charge = await db.LedgerEntries.AsNoTracking()
+            .SingleOrDefaultAsync(e => e.Type == LedgerEntryType.SpeechCharge && e.ReferenceId == jobId, ct);
+        if (charge is null || !await AddEntryAsync(userId, LedgerEntryType.SpeechRefund, jobId, now, ct))
+        {
+            return;
+        }
+
+        var subscriptions = await LockSubscriptionsAsync(userId, now, ct);
+        var returned = subscriptions.Aggregate(
+            0, (sum, s) => sum + s.Return(-charge.SubscriptionAmount - sum, charge.CreatedAt, now));
+        await db.Wallets.Where(w => w.UserId == userId)
+            .ExecuteUpdateAsync(set => set.SetProperty(w => w.Balance, w => w.Balance - charge.Amount), ct);
+        await FinishAsync(LedgerEntryType.SpeechRefund, jobId, -charge.Amount, returned, subscriptions, ct);
+        await transaction.CommitAsync(ct);
+    }
+
+    /// <returns>False if there is one already. The amounts are written at the end.</returns>
+    private async Task<bool> AddEntryAsync(
+        Guid userId, LedgerEntryType type, Guid referenceId, DateTimeOffset now, CancellationToken ct) =>
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO billing.ledger ("Id", "UserId", "Type", "ReferenceId", "Amount", "CreatedAt")
+            VALUES ({Guid.CreateVersion7()}, {userId}, {type.ToString()}, {referenceId}, 0, {now})
+            ON CONFLICT ("Type", "ReferenceId") DO NOTHING
+            """, ct) > 0;
+
+    private Task<List<Subscription>> LockSubscriptionsAsync(Guid userId, DateTimeOffset now, CancellationToken ct) =>
+        db.Subscriptions.FromSql(
+            $"""SELECT * FROM billing.subscriptions WHERE "UserId" = {userId} AND "PeriodEnd" > {now} ORDER BY "Id" FOR UPDATE""")
+            .ToListAsync(ct);
+
+    private async Task FinishAsync(
+        LedgerEntryType type, Guid referenceId, int amount, int subscriptionAmount, List<Subscription> subscriptions,
+        CancellationToken ct)
+    {
+        await db.LedgerEntries.Where(e => e.Type == type && e.ReferenceId == referenceId)
+            .ExecuteUpdateAsync(set => set.SetProperty(e => e.Amount, amount)
+                .SetProperty(e => e.SubscriptionAmount, subscriptionAmount), ct);
+        foreach (var subscription in subscriptions)
+        {
+            await db.Subscriptions.Where(s => s.Id == subscription.Id).ExecuteUpdateAsync(
+                set => set.SetProperty(s => s.TokensLeft, subscription.TokensLeft)
+                    .SetProperty(s => s.MonthStart, subscription.MonthStart), ct);
+        }
+
+        Forget(subscriptions);
+    }
+
+    /// <summary>The next charge must read them again, and other changes of this request must not save them.</summary>
+    private void Forget(List<Subscription> subscriptions) =>
+        subscriptions.ForEach(s => db.Entry(s).State = EntityState.Detached);
 
     public async Task<LedgerResult> ApplyAsync(LedgerEntry entry, CancellationToken ct)
     {
@@ -79,5 +166,6 @@ internal sealed class WalletRepository(AppDbContext db) : IWalletRepository
     {
         await db.LedgerEntries.Where(e => e.UserId == userId).ExecuteDeleteAsync(ct);
         await db.Wallets.Where(w => w.UserId == userId).ExecuteDeleteAsync(ct);
+        await db.Subscriptions.Where(s => s.UserId == userId).ExecuteDeleteAsync(ct);
     }
 }

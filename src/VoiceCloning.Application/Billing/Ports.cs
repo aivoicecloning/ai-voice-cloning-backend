@@ -4,6 +4,7 @@ namespace VoiceCloning.Application.Billing;
 
 public interface IWalletRepository
 {
+    /// <summary>With the tokens that subscriptions give in this month.</summary>
     Task<int> GetBalanceAsync(Guid userId, CancellationToken ct);
 
     /// <summary>
@@ -17,6 +18,12 @@ public interface IWalletRepository
     /// </summary>
     /// <returns>How many tokens were taken.</returns>
     Task<int> TakeBackAsync(PaymentOrder order, Guid refundId, int totalTokens, DateTimeOffset now, CancellationToken ct);
+
+    /// <summary>Takes tokens of the subscriptions first, because they expire.</summary>
+    Task<LedgerResult> ChargeAsync(Guid userId, Guid jobId, int tokens, CancellationToken ct);
+
+    /// <summary>Returns the tokens of a charge to where they were taken from.</summary>
+    Task RefundAsync(Guid userId, Guid jobId, CancellationToken ct);
 
     Task DeleteAsync(Guid userId, CancellationToken ct);
 }
@@ -34,15 +41,39 @@ public interface IPaymentOrderRepository
     void Add(PaymentOrder order);
 }
 
-public sealed record PackagePrice(decimal Amount, string Currency);
+public interface ISubscriptionRepository
+{
+    Task<IReadOnlyList<Subscription>> GetActiveAsync(Guid userId, DateTimeOffset now, CancellationToken ct);
 
-public sealed record Payer(string Email, string? Locale);
+    /// <summary>With those whose paid time is over.</summary>
+    Task<IReadOnlyList<Subscription>> GetNotCanceledAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>Adds the subscription, or extends it if it is already known.</summary>
+    Task PayAsync(Subscription subscription, SubscriptionPayment payment, CancellationToken ct);
+
+    /// <summary>Changes nothing if there is no such subscription. Nobody spends its tokens meanwhile.</summary>
+    Task ChangeAsync(Guid id, Action<Subscription, DateTimeOffset> change, CancellationToken ct);
+}
+
+/// <param name="Months">For how many months one payment pays, zero for a single purchase.</param>
+public sealed record PackagePrice(decimal Amount, string Currency, int Months, bool AcceptsPromo);
+
+public sealed record Payer(string Email, string? Locale, string? PromoCode);
 
 /// <param name="Id">The name of the payment at the provider. Missing for test payments.</param>
 public sealed record StartedCheckout(string? Id, Uri Url);
 
+public abstract record GatewayNotification;
+
 /// <param name="Refund">Missing when the notification says that the order is paid.</param>
-public sealed record PaymentNotification(Guid OrderId, Guid UserId, string PackageId, OrderRefund? Refund);
+/// <param name="Subscription">Missing for a single purchase.</param>
+public sealed record PaymentNotification(
+    Guid OrderId, Guid UserId, string PackageId, OrderRefund? Refund, PaidSubscription? Subscription) : GatewayNotification;
+
+/// <param name="PaidUntil">Missing when the notification is about a refund.</param>
+public sealed record PaidSubscription(Guid? Id, Guid PaymentId, DateTimeOffset? PaidAt, DateTimeOffset? PaidUntil);
+
+public sealed record CancellationNotification(Guid SubscriptionId) : GatewayNotification;
 
 /// <param name="TotalAmount">All money returned for the order so far. Missing when it was returned completely.</param>
 public sealed record OrderRefund(Guid Id, decimal? TotalAmount);
@@ -60,4 +91,7 @@ public interface IPaymentProvider
     Task<StartedCheckout> StartAsync(PaymentOrder order, Payer payer, Uri returnUrl, CancellationToken ct);
 
     Task<OrderState> GetStateAsync(PaymentOrder order, CancellationToken ct);
+
+    /// <summary>Stops the payments. Succeeds also when they have been stopped before.</summary>
+    Task CancelSubscriptionAsync(Guid id, CancellationToken ct);
 }

@@ -318,7 +318,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         var client = new ApiClient(factory);
         await client.StartSessionAsync();
-        var order = new { packageId = "start", returnPath = "/en/pricing" };
+        var order = new { packageId = "payg", returnPath = "/en/pricing" };
         await ApiClient.AssertErrorAsync(
             await client.Http.PostAsJsonAsync("api/billing/orders", order), 401, "sign_in_required");
         await client.SignInAsync("buyer");
@@ -331,7 +331,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await client.Http.PostAsync(confirmation, null);
         await client.Http.PostAsync(confirmation, null);
 
-        Assert.Equal(SignUpBonus + 50_000, await client.GetBalanceAsync());
+        Assert.Equal(SignUpBonus + 1_000_000, await client.GetBalanceAsync());
     }
 
     [Fact]

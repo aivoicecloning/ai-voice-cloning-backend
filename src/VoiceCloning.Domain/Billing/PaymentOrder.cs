@@ -10,12 +10,13 @@ public sealed class PaymentOrder
 {
     private PaymentOrder() { }
 
-    public PaymentOrder(Guid userId, string packageId, int tokens, decimal price, string currency, DateTimeOffset now)
+    public PaymentOrder(Guid userId, string packageId, int tokens, int months, decimal price, string currency, DateTimeOffset now)
     {
         Id = Guid.CreateVersion7();
         UserId = userId;
         PackageId = packageId;
         Tokens = tokens;
+        Months = months;
         Price = price;
         Currency = currency;
         CreatedAt = now;
@@ -25,6 +26,8 @@ public sealed class PaymentOrder
     public Guid UserId { get; private set; }
     public string PackageId { get; private set; } = "";
     public int Tokens { get; private set; }
+    /// <summary>For how many months one payment pays. Zero for a single purchase.</summary>
+    public int Months { get; private set; }
     public decimal Price { get; private set; }
     public string Currency { get; private set; } = "";
     public PaymentOrderStatus Status { get; private set; }

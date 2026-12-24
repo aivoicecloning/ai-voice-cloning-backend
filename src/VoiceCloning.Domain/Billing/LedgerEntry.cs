@@ -33,5 +33,7 @@ public sealed class LedgerEntry
     public LedgerEntryType Type { get; private set; }
     public Guid ReferenceId { get; private set; }
     public int Amount { get; private set; }
+    /// <summary>The part that was taken from subscriptions or returned to them. Not included in <see cref="Amount"/>.</summary>
+    public int SubscriptionAmount { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 }

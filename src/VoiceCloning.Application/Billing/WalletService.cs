@@ -24,10 +24,9 @@ public sealed class WalletService(IWalletRepository wallets, IOptions<BillingOpt
     }
 
     public async Task<bool> TryChargeAsync(Guid userId, Guid jobId, int tokens, CancellationToken ct) =>
-        await ApplyAsync(userId, LedgerEntryType.SpeechCharge, jobId, -tokens, ct) != LedgerResult.InsufficientFunds;
+        await wallets.ChargeAsync(userId, jobId, tokens, ct) != LedgerResult.InsufficientFunds;
 
-    public Task RefundAsync(Guid userId, Guid jobId, int tokens, CancellationToken ct) =>
-        ApplyAsync(userId, LedgerEntryType.SpeechRefund, jobId, tokens, ct);
+    public Task RefundAsync(Guid userId, Guid jobId, CancellationToken ct) => wallets.RefundAsync(userId, jobId, ct);
 
     private Task<LedgerResult> ApplyAsync(
         Guid userId, LedgerEntryType type, Guid referenceId, int amount, CancellationToken ct) =>

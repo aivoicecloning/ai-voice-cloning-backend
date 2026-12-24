@@ -27,8 +27,8 @@ public sealed class PaymentNotificationReader(IOptions<PaymentGatewayOptions> op
             Encoding.UTF8.GetBytes($"v1={Convert.ToHexStringLower(hash)}"), Encoding.UTF8.GetBytes(signature));
     }
 
-    /// <summary>Null for notifications that change nothing here, such as those about subscriptions.</summary>
-    public static PaymentNotification? Read(string body)
+    /// <summary>Null for notifications that change nothing here, such as those about access.</summary>
+    public static GatewayNotification? Read(string body)
     {
         var message = JsonSerializer.Deserialize<Message>(body, JsonSerializerOptions.Web)!;
         OrderRefund? refund;
@@ -44,15 +44,23 @@ public sealed class PaymentNotificationReader(IOptions<PaymentGatewayOptions> op
                 // The bank has already taken the money.
                 refund = new OrderRefund(message.Id, null);
                 break;
+            case "subscription.canceled":
+                return new CancellationNotification(message.Data.SubscriptionId ?? throw new JsonException("No subscription."));
             default:
                 return null;
         }
 
-        return new PaymentNotification(message.Data.Reference, message.Data.ExternalUserId, message.Data.PlanCode, refund);
+        var data = message.Data;
+        var subscription = data is { SubscriptionId: { } id, PaymentId: { } paymentId }
+            ? new PaidSubscription(id, paymentId, data.PaidAt, data.PeriodEnd)
+            : null;
+        return new PaymentNotification(
+            data.Reference ?? throw new JsonException("No reference."), data.ExternalUserId, data.PlanCode ?? "", refund, subscription);
     }
 
     private sealed record Message(Guid Id, string Type, MessageData Data);
 
     private sealed record MessageData(
-        Guid Reference, Guid ExternalUserId, string PlanCode, bool IsFull, decimal? TotalRefunded);
+        Guid? Reference, Guid ExternalUserId, string? PlanCode, bool IsFull, decimal? TotalRefunded, Guid? SubscriptionId,
+        Guid? PaymentId, DateTimeOffset? PaidAt, DateTimeOffset? PeriodEnd);
 }

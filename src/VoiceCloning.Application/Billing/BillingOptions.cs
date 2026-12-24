@@ -15,7 +15,13 @@ public sealed class BillingOptions
 public sealed record TokenPackage
 {
     public required string Id { get; init; }
+    /// <summary>Every month for a subscription.</summary>
     public required int Tokens { get; init; }
     public required decimal Price { get; init; }
     public required string Currency { get; init; }
+
+    /// <summary>For how many months one payment pays. Zero for tokens that are bought once and do not expire.</summary>
+    public int Months { get; init; }
+
+    public bool AcceptsPromo { get; init; }
 }

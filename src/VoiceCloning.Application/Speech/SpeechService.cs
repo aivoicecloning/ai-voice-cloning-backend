@@ -219,7 +219,7 @@ public sealed class SpeechService(
         }
         catch
         {
-            await wallet.RefundAsync(job.UserId, job.Id, job.Cost, CancellationToken.None);
+            await wallet.RefundAsync(job.UserId, job.Id, CancellationToken.None);
             throw;
         }
     }
