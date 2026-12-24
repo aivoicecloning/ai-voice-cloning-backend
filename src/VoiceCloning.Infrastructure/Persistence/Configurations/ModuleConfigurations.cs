@@ -53,6 +53,8 @@ internal sealed class SpeechJobConfiguration : IEntityTypeConfiguration<SpeechJo
         builder.Property(j => j.AudioContentType).HasMaxLength(50);
         builder.Property(j => j.ErrorCode).HasMaxLength(50);
         builder.Property<uint>("Version").IsRowVersion();
+        // Nobody reads it any more. The version before this one cannot be started again without the column.
+        builder.Property<bool>("Translate");
         builder.HasIndex(j => new { j.UserId, j.CreatedAt });
         builder.HasIndex(j => new { j.ProjectId, j.CreatedAt });
         // Recordings have files, so they are deleted one by one before their project.

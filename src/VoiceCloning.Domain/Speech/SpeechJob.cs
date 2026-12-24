@@ -16,7 +16,8 @@ public sealed class SpeechJob
     /// <summary>What was voiced. The text of the project can be changed later.</summary>
     public string Text { get; private set; } = "";
     public string Language { get; private set; } = "";
-    public bool Translate { get; private set; }
+
+    /// <summary>What the voice says instead of a text in another language. Null when the text needs no translation.</summary>
     public string? TranslatedText { get; private set; }
 
     /// <summary>The user agreed that the voice sample may be processed by third-party services.</summary>
@@ -39,8 +40,8 @@ public sealed class SpeechJob
     public bool IsFinished => Status is SpeechJobStatus.Completed or SpeechJobStatus.Failed;
 
     public static SpeechJob Create(
-        Guid userId, ProjectText text, Guid voiceId, string voiceName, string language, bool translate, bool allowExternal,
-        int cost, DateTimeOffset now) =>
+        Guid userId, ProjectText text, Guid voiceId, string voiceName, string language, bool allowExternal, int cost,
+        DateTimeOffset now) =>
         new()
         {
             Id = Guid.CreateVersion7(),
@@ -51,7 +52,6 @@ public sealed class SpeechJob
             VoiceName = voiceName,
             Text = text.Text,
             Language = language,
-            Translate = translate,
             AllowExternal = allowExternal,
             Cost = cost,
             Status = SpeechJobStatus.Queued,

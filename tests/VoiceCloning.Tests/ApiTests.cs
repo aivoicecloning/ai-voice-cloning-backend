@@ -41,6 +41,22 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(SignUpBonus - "Hello".Length, await client.GetBalanceAsync());
     }
 
+    [Theory]
+    [InlineData("Привет", "en:Привет")]
+    [InlineData("Hello", null)]
+    public async Task Voice_speaks_its_own_language_unless_another_is_chosen(string text, string? translation)
+    {
+        var client = new ApiClient(factory);
+        await client.SignInAsync();
+
+        var created = await ApiClient.ReadAsync(await client.CreateSpeechAsync(await client.CreateVoiceAsync(), text));
+        var job = await client.WaitUntilFinishedAsync(created["id"]!.GetValue<string>());
+
+        Assert.Equal("completed", job["status"]!.GetValue<string>());
+        Assert.Equal("en", job["language"]!.GetValue<string>());
+        Assert.Equal(translation, job["translatedText"]?.GetValue<string>());
+    }
+
     [Fact]
     public async Task Language_without_a_translator_is_not_offered_and_costs_nothing()
     {

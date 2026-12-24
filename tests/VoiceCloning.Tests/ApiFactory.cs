@@ -60,12 +60,16 @@ internal sealed class FakeVoiceGateway : IVoiceGateway
     public Task<GatewayCapabilities> GetCapabilitiesAsync(CancellationToken ct) =>
         Task.FromResult(new GatewayCapabilities(["en", "km", "ru"], ["en", "ru"]));
 
-    public Task<string> TranslateAsync(string text, string targetLanguage, CancellationToken ct) =>
-        Task.FromResult($"{targetLanguage}:{text}");
+    /// <summary>Tells only Russian from English.</summary>
+    public Task<string> TranslateAsync(string text, string targetLanguage, CancellationToken ct)
+    {
+        var isRussian = text.Any(letter => letter is >= 'А' and <= 'я');
+        return Task.FromResult(isRussian == (targetLanguage == "ru") ? text : $"{targetLanguage}:{text}");
+    }
 
     public async Task<SynthesizedSpeech> SynthesizeAsync(SynthesisRequest request, CancellationToken ct)
     {
-        if (request.Text == SlowText)
+        if (request.Text.EndsWith(SlowText))
         {
             await _slowEngine.Task.WaitAsync(ct);
         }

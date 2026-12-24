@@ -20,7 +20,7 @@ public sealed class QueueTests(ApiFactory factory) : IClassFixture<ApiFactory>
         for (var i = 0; i < 2; i++)
         {
             slow.Add(GetId(await ApiClient.ReadAsync(
-                await client.CreateSpeechAsync(voiceId, FakeVoiceGateway.SlowText + (i == 0 ? "" : " ")))));
+                await client.CreateSpeechAsync(voiceId, FakeVoiceGateway.SlowText + (i == 0 ? "" : " "), "ru"))));
         }
 
         var external = await ApiClient.ReadAsync(await client.CreateSpeechAsync(voiceId, "Hello", allowExternal: true));
@@ -31,6 +31,10 @@ public sealed class QueueTests(ApiFactory factory) : IClassFixture<ApiFactory>
             var job = await ApiClient.ReadAsync(await client.Http.GetAsync($"api/speech/{id}"));
             Assert.Contains(job["status"]!.GetValue<string>(), (string[])["queued", "running"]);
         }
+
+        // The person can read the translation before the recording is ready.
+        var first = await ApiClient.ReadAsync(await client.Http.GetAsync($"api/speech/{slow[0]}"));
+        Assert.Equal($"ru:{FakeVoiceGateway.SlowText}", first["translatedText"]?.GetValue<string>());
 
         factory.Gateway.FinishSlowTexts();
         foreach (var id in slow)

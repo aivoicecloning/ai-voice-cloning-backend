@@ -15,8 +15,12 @@ internal sealed class StubVoiceGateway : IVoiceGateway
         Task.FromResult(
             new GatewayCapabilities(["en", "ru", "es", "zh", "de", "fr", "km"], ["en", "ru", "es", "zh", "de", "fr"]));
 
-    public Task<string> TranslateAsync(string text, string targetLanguage, CancellationToken ct) =>
-        Task.FromResult($"[{targetLanguage}] {text}");
+    /// <summary>Tells only Russian from the other languages.</summary>
+    public Task<string> TranslateAsync(string text, string targetLanguage, CancellationToken ct)
+    {
+        var isRussian = text.Any(letter => letter is >= 'А' and <= 'я');
+        return Task.FromResult(isRussian == (targetLanguage == "ru") ? text : $"[{targetLanguage}] {text}");
+    }
 
     public Task<SynthesizedSpeech> SynthesizeAsync(SynthesisRequest request, CancellationToken ct)
     {

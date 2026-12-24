@@ -8,7 +8,7 @@ using VoiceCloning.Domain.Speech;
 
 namespace VoiceCloning.Application.Speech;
 
-/// <param name="Language">Language to speak in; null keeps the language of the voice and skips translation.</param>
+/// <param name="Language">Language to speak in; null means the language of the voice.</param>
 /// <param name="ProjectId">Null means the default project.</param>
 /// <param name="TextId">
 /// The text of the project to voice, which gets the new words. Null means the text with the same words, or a new one.
@@ -58,8 +58,8 @@ public sealed class SpeechService(
         var voice = await voices.GetAvailableAsync(command.VoiceId, userId, ct);
         var text = await TakeTextAsync(project.Id, command.TextId, words, ct);
         var job = SpeechJob.Create(
-            userId, text, voice.Id, voice.Name, command.Language ?? voice.Language,
-            translate: command.Language is not null, command.AllowExternal, cost: words.Length, clock.GetUtcNow());
+            userId, text, voice.Id, voice.Name, command.Language ?? voice.Language, command.AllowExternal,
+            cost: words.Length, clock.GetUtcNow());
 
         if (!await wallet.TryChargeAsync(userId, job.Id, job.Cost, ct))
         {

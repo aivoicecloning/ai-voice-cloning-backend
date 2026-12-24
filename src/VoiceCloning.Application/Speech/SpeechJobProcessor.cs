@@ -62,9 +62,9 @@ public sealed class SpeechJobProcessor(
     private async Task SynthesizeAsync(SpeechJob job, CancellationToken ct)
     {
         var voice = await voices.GetAvailableAsync(job.VoiceId, job.UserId, ct);
-        if (job is { Translate: true, TranslatedText: null })
+        if (job.TranslatedText is null)
         {
-            job.SetTranslation(await gateway.TranslateAsync(job.Text, job.Language, ct));
+            await TranslateAsync(job, ct);
         }
 
         await using var sample = await voices.OpenSampleAsync(voice, ct);
@@ -75,6 +75,17 @@ public sealed class SpeechJobProcessor(
         await files.SaveAsync(audioKey, new MemoryStream(speech.Audio), ct);
         job.Complete(audioKey, speech.ContentType, speech.UsedFallback, clock.GetUtcNow());
         await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Saved at once: the person reads the translation while the voice is still at work.</summary>
+    private async Task TranslateAsync(SpeechJob job, CancellationToken ct)
+    {
+        var translation = await gateway.TranslateAsync(job.Text, job.Language, ct);
+        if (translation != job.Text)
+        {
+            job.SetTranslation(translation);
+            await unitOfWork.SaveChangesAsync(ct);
+        }
     }
 
     private async Task HandleFailureAsync(
