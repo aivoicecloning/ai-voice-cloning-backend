@@ -46,6 +46,7 @@ internal sealed class SpeechJobConfiguration : IEntityTypeConfiguration<SpeechJo
     public void Configure(EntityTypeBuilder<SpeechJob> builder)
     {
         builder.ToTable("jobs", "speech");
+        builder.Property(j => j.Name).HasMaxLength(100);
         builder.Property(j => j.VoiceName).HasMaxLength(60);
         builder.Property(j => j.Language).HasMaxLength(10);
         builder.Property(j => j.Status).HasConversion<string>().HasMaxLength(20);

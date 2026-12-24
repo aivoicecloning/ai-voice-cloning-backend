@@ -23,6 +23,7 @@ internal sealed class SpeechJobRepository(AppDbContext db) : ISpeechJobRepositor
         {
             var words = search.ToLowerInvariant();
             owned = owned.Where(j => j.Text.ToLower().Contains(words)
+                || (j.Name != null && j.Name.ToLower().Contains(words))
                 || (j.Source!.Name != null && j.Source.Name.ToLower().Contains(words))
                 || j.VoiceName.ToLower().Contains(words)
                 || (j.TranslatedText != null && j.TranslatedText.ToLower().Contains(words)));

@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -35,6 +36,10 @@ public sealed class QueueTests(ApiFactory factory) : IClassFixture<ApiFactory>
         // The person can read the translation before the recording is ready.
         var first = await ApiClient.ReadAsync(await client.Http.GetAsync($"api/speech/{slow[0]}"));
         Assert.Equal($"ru:{FakeVoiceGateway.SlowText}", first["translatedText"]?.GetValue<string>());
+
+        // The worker could not save a recording that has been renamed meanwhile.
+        await ApiClient.AssertErrorAsync(
+            await client.Http.PutAsJsonAsync($"api/speech/{slow[0]}/name", new { name = "Early" }), 409, "job_in_progress");
 
         factory.Gateway.FinishSlowTexts();
         foreach (var id in slow)

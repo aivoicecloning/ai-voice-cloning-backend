@@ -273,6 +273,42 @@ public sealed class ProjectTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task A_recording_keeps_the_name_a_person_gave_it()
+    {
+        await _client.SignInAsync();
+        var projectId = await CreateAsync("Podcast");
+        var voiceId = await _client.CreateVoiceAsync();
+        var texts = $"api/projects/{projectId}/texts";
+        List<JsonNode> jobs = [];
+        foreach (var text in (string[])["First", "Second"])
+        {
+            jobs.Add(await SpeakAsync(new { voiceId, text, allowExternal = false, projectId }));
+        }
+
+        Task<HttpResponseMessage> RenameAsync(ApiClient client, string name) =>
+            client.Http.PutAsJsonAsync($"api/speech/{IdOf(jobs[1])}/name", new { name });
+        async Task<string[]> NamesAsync(string query = "") =>
+            [.. (await ApiClient.ReadAsync(await _client.Http.GetAsync($"api/speech?projectId={projectId}{query}")))["items"]!
+                .AsArray().Select(job => job!["name"]?.GetValue<string>() ?? "")];
+
+        Assert.Equal(["", ""], await NamesAsync());
+        Assert.Equal("Opening", (await ApiClient.ReadAsync(await RenameAsync(_client, " Opening ")))["name"]!.GetValue<string>());
+
+        var textIds = jobs.Select(job => job["textId"]!.GetValue<string>()).ToArray();
+        await _client.Http.PutAsJsonAsync($"{texts}/{textIds[1]}/name", new { name = "Chapter" });
+        await ApiClient.ReadAsync(await _client.Http.PostAsJsonAsync($"{texts}/merge", new { textIds }));
+        Assert.Equal(["Opening", ""], await NamesAsync());
+        Assert.Equal(["Opening"], await NamesAsync("&search=OPEN"));
+
+        await ApiClient.ReadAsync(await RenameAsync(_client, new string('a', 100)));
+        Assert.Equal(HttpStatusCode.BadRequest, (await RenameAsync(_client, new string('a', 101))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await RenameAsync(_client, " ")).StatusCode);
+        var stranger = new ApiClient(factory);
+        await stranger.SignInAsync();
+        await ApiClient.AssertErrorAsync(await RenameAsync(stranger, "Mine"), 404, "not_found");
+    }
+
+    [Fact]
     public async Task Voiced_texts_are_voiced_again_only_on_request()
     {
         await _client.SignInAsync();

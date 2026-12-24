@@ -19,14 +19,14 @@ public sealed class ProjectsController(ProjectService projects, CurrentUser curr
 
     [HttpPost]
     [EnableRateLimiting(Policies.Expensive)]
-    public async Task<ProjectResponse> Create(ProjectNameRequest request, CancellationToken ct)
+    public async Task<ProjectResponse> Create(NameRequest request, CancellationToken ct)
     {
         var user = await currentUser.GetSignedInAsync(ct);
         return ProjectResponse.From(await projects.CreateAsync(user.Id, request.Name, ct));
     }
 
     [HttpPut("{id:guid}")]
-    public async Task<ProjectResponse> Rename(Guid id, ProjectNameRequest request, CancellationToken ct)
+    public async Task<ProjectResponse> Rename(Guid id, NameRequest request, CancellationToken ct)
     {
         var user = await currentUser.GetSignedInAsync(ct);
         return ProjectResponse.From(await projects.RenameAsync(id, user.Id, request.Name, ct));
@@ -59,7 +59,7 @@ public sealed class ProjectsController(ProjectService projects, CurrentUser curr
 
     [HttpPut("{id:guid}/texts/{textId:guid}/name")]
     public async Task<ProjectTextResponse> RenameText(
-        Guid id, Guid textId, ProjectNameRequest request, CancellationToken ct)
+        Guid id, Guid textId, NameRequest request, CancellationToken ct)
     {
         var user = await currentUser.GetSignedInAsync(ct);
         return ProjectTextResponse.From(await projects.RenameTextAsync(id, textId, user.Id, request.Name, ct));

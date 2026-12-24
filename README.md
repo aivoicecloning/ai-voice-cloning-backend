@@ -77,7 +77,8 @@ apps send texts to `POST /api/projects/{id}/texts`. They wait there, can be chan
 `POST /api/projects/{id}/texts/voice` voices them. A text can be voiced many times and keeps all its recordings, also
 after a merge. `GET /api/projects/{id}/texts` returns the waiting texts, with `?all=true` all texts and their recordings.
 `PUT /api/projects/{id}/texts/{textId}/name` names a text for lists; without a name they show its first words.
-`GET /api/speech?projectId={id}&search={words}` finds recordings by the text, its translation or the voice.
+Recordings are called after their text, language and number until `PUT /api/speech/{id}/name` gives one a name of its own.
+`GET /api/speech?projectId={id}&search={words}` finds recordings by the name, the text, its translation or the voice.
 
 ## Settings
 

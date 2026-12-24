@@ -205,14 +205,7 @@ public sealed class ProjectService(
         }
     }
 
-    private static string Validate(string name)
-    {
-        var trimmed = name.Trim();
-        return trimmed.Length is > 0 and <= MaxNameLength
-            ? trimmed
-            : throw AppException.Validation(
-                "project_name_invalid", $"The name must have 1 to {MaxNameLength} characters.");
-    }
+    private static string Validate(string name) => ItemName.Validate(name, MaxNameLength);
 
     private static void RequireNotDefault(Project project)
     {

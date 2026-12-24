@@ -12,6 +12,9 @@ public sealed class SpeechJob
     /// <summary>Null when it was not asked for together with the recording.</summary>
     public ProjectText? Source { get; private set; }
 
+    /// <summary>Null until the person names the recording. Until then it is called after its text.</summary>
+    public string? Name { get; private set; }
+
     /// <summary>Counts the recordings of the text in this language. The others keep theirs when one is deleted.</summary>
     public int Number { get; private set; }
     public Guid VoiceId { get; private set; }
@@ -67,6 +70,8 @@ public sealed class SpeechJob
             UpdatedAt = now,
             PublishedAt = now,
         };
+
+    public void Rename(string name) => Name = name;
 
     /// <summary>The texts were merged.</summary>
     public void MoveTo(ProjectText text, int number)

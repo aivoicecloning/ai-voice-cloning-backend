@@ -23,6 +23,9 @@ public sealed class SpeechService(
 {
     private const int MaxPageSize = 50;
 
+    /// <summary>Has room for the title of a text with the language and the number after it.</summary>
+    private const int MaxNameLength = 100;
+
     public int MaxCharacters => options.Value.MaxCharacters;
 
     public async Task<SpeechJob> CreateAsync(Guid userId, CreateSpeechCommand command, CancellationToken ct)
@@ -124,6 +127,16 @@ public sealed class SpeechService(
         return job is { AudioKey: { } key, AudioContentType: { } contentType }
             ? (await files.OpenReadAsync(key, ct), contentType)
             : throw AppException.NotFound("Recording");
+    }
+
+    /// <summary>From now on the recording is not called after its text any more.</summary>
+    public async Task<SpeechJob> RenameAsync(Guid jobId, Guid userId, string name, CancellationToken ct)
+    {
+        var job = await GetAsync(jobId, userId, ct);
+        RequireFinished(job);
+        job.Rename(ItemName.Validate(name, MaxNameLength));
+        await unitOfWork.SaveChangesAsync(ct);
+        return job;
     }
 
     public async Task DeleteAsync(Guid jobId, Guid userId, CancellationToken ct)

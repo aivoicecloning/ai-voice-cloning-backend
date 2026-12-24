@@ -24,7 +24,7 @@ public sealed class SpeechController(SpeechService speech, CurrentUser currentUs
     }
 
     /// <summary>Returns the recordings of a text, of a project or, without both, of the default project.</summary>
-    /// <param name="search">Part of the text, of its translation or of the name of the voice, in any letter case.</param>
+    /// <param name="search">Part of the name, of the text, of its translation or of the name of the voice, in any letter case.</param>
     [HttpGet]
     public async Task<Page<SpeechResponse>> List(
         CancellationToken ct, Guid? projectId = null, Guid? textId = null, string? search = null, int skip = 0,
@@ -52,6 +52,13 @@ public sealed class SpeechController(SpeechService speech, CurrentUser currentUs
         var user = await currentUser.GetAsync(ct);
         var (content, contentType) = await speech.OpenAudioAsync(id, user.Id, ct);
         return File(content, contentType, enableRangeProcessing: true);
+    }
+
+    [HttpPut("{id:guid}/name")]
+    public async Task<SpeechResponse> Rename(Guid id, NameRequest request, CancellationToken ct)
+    {
+        var user = await currentUser.GetAsync(ct);
+        return SpeechResponse.From(await speech.RenameAsync(id, user.Id, request.Name, ct));
     }
 
     [HttpDelete("{id:guid}")]
