@@ -20,10 +20,15 @@ public sealed class AccountService(
         return user;
     }
 
-    public async Task<User> SignInWithGoogleAsync(string idToken, Guid? currentUserId, CancellationToken ct)
+    public async Task<User> SignInWithGoogleAsync(
+        string? idToken, string? accessToken, Guid? currentUserId, CancellationToken ct)
     {
-        var identity = await google.VerifyAsync(idToken, ct)
-            ?? throw new AppException(ErrorKind.Unauthorized, "google_token_invalid", "Google sign-in failed.");
+        var identity = (idToken, accessToken) switch
+        {
+            ({ } token, _) => await google.VerifyIdTokenAsync(token, ct),
+            (_, { } token) => await google.VerifyAccessTokenAsync(token, ct),
+            _ => null,
+        } ?? throw new AppException(ErrorKind.Unauthorized, "google_token_invalid", "Google sign-in failed.");
         var existing = await users.FindByGoogleSubjectAsync(identity.Subject, ct);
         return await SignInAsync(
             existing, user => user.LinkGoogle(identity.Subject, identity.Email, identity.Name), currentUserId, ct);

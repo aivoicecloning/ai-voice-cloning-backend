@@ -39,7 +39,7 @@ public sealed class SessionController(
     [EnableRateLimiting(Policies.Expensive)]
     public async Task<SessionResponse> SignInWithGoogle(GoogleSignInRequest request, CancellationToken ct)
     {
-        var user = await accounts.SignInWithGoogleAsync(request.IdToken, currentUser.Id, ct);
+        var user = await accounts.SignInWithGoogleAsync(request.IdToken, request.AccessToken, currentUser.Id, ct);
         await currentUser.SignInAsync(user);
         return await ToResponseAsync(user, ct);
     }

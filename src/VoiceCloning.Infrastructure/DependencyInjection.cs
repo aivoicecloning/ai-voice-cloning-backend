@@ -36,6 +36,7 @@ public static class DependencyInjection
             .Configure<TelegramOptions>(configuration.GetSection(TelegramOptions.Section))
             .Configure<PresetOptions>(configuration.GetSection(PresetOptions.Section));
 
+        services.AddHttpClient(GoogleTokenVerifier.ClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
         services.AddHttpClient(TelegramTokenVerifier.ClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
 
         return services

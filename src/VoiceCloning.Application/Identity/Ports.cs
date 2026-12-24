@@ -17,7 +17,10 @@ public interface IUserRepository
 public interface IGoogleTokenVerifier
 {
     /// <summary>Returns null when the token is not valid for this application.</summary>
-    Task<GoogleIdentity?> VerifyAsync(string idToken, CancellationToken ct);
+    Task<GoogleIdentity?> VerifyIdTokenAsync(string idToken, CancellationToken ct);
+
+    /// <summary>Returns null when the token is not valid for this application.</summary>
+    Task<GoogleIdentity?> VerifyAccessTokenAsync(string accessToken, CancellationToken ct);
 }
 
 public sealed record GoogleIdentity(string Subject, string Email, string? Name);

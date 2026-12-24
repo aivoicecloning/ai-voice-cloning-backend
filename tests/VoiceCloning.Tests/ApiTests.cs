@@ -175,11 +175,29 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.DoesNotContain(voiceId, await client.Http.GetStringAsync("api/voices"));
     }
 
-    [Fact]
-    public async Task Invalid_google_token_is_rejected() =>
+    [Theory]
+    [InlineData("{\"idToken\":\"invalid\"}")]
+    [InlineData("{\"accessToken\":\"invalid\"}")]
+    [InlineData("{}")]
+    public async Task Invalid_google_token_is_rejected(string request) =>
         await ApiClient.AssertErrorAsync(
-            await new ApiClient(factory).Http.PostAsJsonAsync("api/session/google", new { idToken = "invalid" }), 401,
-            "google_token_invalid");
+            await new ApiClient(factory).Http.PostAsync(
+                "api/session/google", new StringContent(request, Encoding.UTF8, "application/json")),
+            401, "google_token_invalid");
+
+    [Fact]
+    public async Task Both_kinds_of_google_tokens_open_the_same_account()
+    {
+        var client = new ApiClient(factory);
+        await client.SignInAsync("olga");
+        var voiceId = await client.CreateVoiceAsync();
+
+        var otherDevice = new ApiClient(factory);
+        var response = await otherDevice.Http.PostAsJsonAsync("api/session/google", new { accessToken = "olga" });
+
+        Assert.Equal("olga@example.com", (await ApiClient.ReadAsync(response))["email"]!.GetValue<string>());
+        Assert.Contains(voiceId, await otherDevice.Http.GetStringAsync("api/voices"));
+    }
 
     [Fact]
     public async Task Telegram_account_keeps_the_voices_of_the_guest_and_gets_the_bonus_once()

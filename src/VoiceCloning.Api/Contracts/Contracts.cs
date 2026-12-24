@@ -8,7 +8,8 @@ namespace VoiceCloning.Api.Contracts;
 public sealed record SessionResponse(
     bool IsGuest, string? Email, string? DisplayName, int Balance, int MaxCharacters, bool IsAdmin);
 
-public sealed record GoogleSignInRequest([Required] string IdToken);
+/// <summary>One of the two. Google gives an ID token to its own offer and an access token to our button.</summary>
+public sealed record GoogleSignInRequest(string? IdToken, string? AccessToken);
 
 public sealed record TelegramSignInRequest([Required] string IdToken);
 

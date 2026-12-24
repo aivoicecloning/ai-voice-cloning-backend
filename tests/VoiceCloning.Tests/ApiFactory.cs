@@ -79,8 +79,13 @@ internal sealed class FakeVoiceGateway : IVoiceGateway
 /// <summary>Treats the token itself as the Google account name.</summary>
 internal sealed class FakeGoogleTokenVerifier : IGoogleTokenVerifier
 {
-    public Task<GoogleIdentity?> VerifyAsync(string idToken, CancellationToken ct) =>
-        Task.FromResult(idToken == "invalid" ? null : new GoogleIdentity(idToken, $"{idToken}@example.com", idToken));
+    public Task<GoogleIdentity?> VerifyIdTokenAsync(string idToken, CancellationToken ct) => VerifyAsync(idToken);
+
+    public Task<GoogleIdentity?> VerifyAccessTokenAsync(string accessToken, CancellationToken ct) =>
+        VerifyAsync(accessToken);
+
+    private static Task<GoogleIdentity?> VerifyAsync(string token) =>
+        Task.FromResult(token == "invalid" ? null : new GoogleIdentity(token, $"{token}@example.com", token));
 }
 
 /// <summary>Treats the token itself as the Telegram user id.</summary>
