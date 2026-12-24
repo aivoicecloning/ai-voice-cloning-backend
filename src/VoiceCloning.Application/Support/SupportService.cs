@@ -13,6 +13,7 @@ public interface ISupportRepository
     Task<int> CountSinceAsync(Guid userId, DateTimeOffset since, CancellationToken ct);
     Task<IReadOnlyList<SupportMessage>> ListOfAsync(Guid userId, CancellationToken ct);
     Task<IReadOnlyList<SupportMessage>> ListNewestAsync(int count, CancellationToken ct);
+    Task<IReadOnlyList<SupportMessage>> ListUnannouncedAsync(int count, CancellationToken ct);
 }
 
 /// <param name="Email">Needed when the account has none.</param>

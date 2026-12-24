@@ -23,4 +23,9 @@ public sealed class SupportMessage
     public string Text { get; private set; } = "";
     public string[] ImageKeys { get; private set; } = [];
     public DateTimeOffset CreatedAt { get; private set; }
+
+    /// <summary>When the support was told by email. Null until then.</summary>
+    public DateTimeOffset? AnnouncedAt { get; private set; }
+
+    public void MarkAnnounced(DateTimeOffset now) => AnnouncedAt = now;
 }

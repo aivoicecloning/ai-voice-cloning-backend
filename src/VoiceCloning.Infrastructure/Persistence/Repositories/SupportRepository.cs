@@ -21,4 +21,7 @@ internal sealed class SupportRepository(AppDbContext db) : ISupportRepository
 
     public async Task<IReadOnlyList<SupportMessage>> ListNewestAsync(int count, CancellationToken ct) =>
         await db.SupportMessages.AsNoTracking().OrderByDescending(m => m.CreatedAt).Take(count).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<SupportMessage>> ListUnannouncedAsync(int count, CancellationToken ct) =>
+        await db.SupportMessages.Where(m => m.AnnouncedAt == null).OrderBy(m => m.CreatedAt).Take(count).ToListAsync(ct);
 }

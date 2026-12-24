@@ -18,6 +18,7 @@ public static class DependencyInjection
             .AddScoped<AccountService>()
             .AddScoped<UserDataEraser>()
             .AddScoped<GuestRetention>()
+            .AddScoped<SupportNotifier>()
             .AddScoped<VoiceService>()
             .AddScoped<WalletService>()
             .AddScoped<SubscriptionService>()

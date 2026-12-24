@@ -13,6 +13,7 @@ using VoiceCloning.Application.Voices;
 using VoiceCloning.Infrastructure.Audio;
 using VoiceCloning.Infrastructure.Gateway;
 using VoiceCloning.Infrastructure.Identity;
+using VoiceCloning.Infrastructure.Mail;
 using VoiceCloning.Infrastructure.Messaging;
 using VoiceCloning.Infrastructure.Payments;
 using VoiceCloning.Infrastructure.Persistence;
@@ -35,6 +36,7 @@ public static class DependencyInjection
             .Configure<RabbitMqOptions>(configuration.GetSection(RabbitMqOptions.Section))
             .Configure<GoogleOptions>(configuration.GetSection(GoogleOptions.Section))
             .Configure<TelegramOptions>(configuration.GetSection(TelegramOptions.Section))
+            .Configure<MailOptions>(configuration.GetSection(MailOptions.Section))
             .Configure<PresetOptions>(configuration.GetSection(PresetOptions.Section));
 
         services.AddHttpClient(GoogleTokenVerifier.ClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
@@ -45,6 +47,7 @@ public static class DependencyInjection
             .AddVoiceGateway(configuration)
             .AddFileStorage(configuration)
             .AddSingleton<IAudioNormalizer, FfmpegAudioNormalizer>()
+            .AddSingleton<ISupportMailer, SmtpSupportMailer>()
             .AddSingleton<ISpeechQueue, RabbitMqSpeechQueue>()
             .AddSingleton<IGoogleTokenVerifier, GoogleTokenVerifier>()
             .AddSingleton<ITelegramTokenVerifier, TelegramTokenVerifier>()
