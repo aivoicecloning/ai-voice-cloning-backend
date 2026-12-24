@@ -97,7 +97,7 @@ internal sealed class GatewayPaymentProvider(
     /// <summary>A period that is not sold here fits no package.</summary>
     private static int ToMonths(string? periodicity) => periodicity switch
     {
-        "oneTime" => 0,
+        "one_time" => 0,
         "monthly" => 1,
         "year" => 12,
         _ => -1,

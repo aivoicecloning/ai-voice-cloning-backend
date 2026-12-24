@@ -55,12 +55,12 @@ internal sealed class FakePaymentGateway : HttpMessageHandler
             {
                 items = new[]
                 {
-                    new { code = "payg", price = 6.50, currency = "EUR", periodicity = "oneTime", allowsPromo = false },
+                    new { code = "payg", price = 6.50, currency = "EUR", periodicity = "one_time", allowsPromo = false },
                     new { code = "studio-month", price = 40.00, currency = "EUR", periodicity = "monthly", allowsPromo = true },
                     new { code = "studio-year", price = 336.00, currency = "EUR", periodicity = "year", allowsPromo = true },
                     // Sold for another period than the page says.
                     new { code = "start-year", price = 5.00, currency = "EUR", periodicity = "monthly", allowsPromo = false },
-                    new { code = "unknown-here", price = 1.00, currency = "EUR", periodicity = "oneTime", allowsPromo = false },
+                    new { code = "unknown-here", price = 1.00, currency = "EUR", periodicity = "one_time", allowsPromo = false },
                 },
             });
         }
