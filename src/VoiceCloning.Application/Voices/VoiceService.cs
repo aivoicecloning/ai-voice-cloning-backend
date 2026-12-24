@@ -110,7 +110,7 @@ public sealed class VoiceService(
                 "transcript_too_long", $"The transcript must have at most {MaxTranscriptLength} characters.");
         }
 
-        if (!(await languages.GetAsync(ct)).Contains(command.Language))
+        if (!(await languages.GetAsync(ct)).Languages.Contains(command.Language))
         {
             throw AppException.Validation("language_unsupported", "This language is not supported.");
         }

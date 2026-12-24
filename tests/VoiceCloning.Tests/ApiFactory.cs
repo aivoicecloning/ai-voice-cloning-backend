@@ -58,7 +58,7 @@ internal sealed class FakeVoiceGateway : IVoiceGateway
     public void FinishSlowTexts() => _slowEngine.TrySetResult();
 
     public Task<GatewayCapabilities> GetCapabilitiesAsync(CancellationToken ct) =>
-        Task.FromResult(new GatewayCapabilities(["en", "ru"]));
+        Task.FromResult(new GatewayCapabilities(["en", "km", "ru"], ["en", "ru"]));
 
     public Task<string> TranslateAsync(string text, string targetLanguage, CancellationToken ct) =>
         Task.FromResult($"{targetLanguage}:{text}");

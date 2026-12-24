@@ -42,6 +42,21 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Language_without_a_translator_is_not_offered_and_costs_nothing()
+    {
+        var client = new ApiClient(factory);
+        await client.SignInAsync();
+        var voiceId = await client.CreateVoiceAsync();
+
+        var response = await client.CreateSpeechAsync(voiceId, "Hello", "km");
+
+        await ApiClient.AssertErrorAsync(response, 400, "language_unsupported");
+        Assert.Equal(SignUpBonus, await client.GetBalanceAsync());
+        Assert.Equal(["en", "km", "ru"], (await client.Http.GetFromJsonAsync<string[]>("api/languages"))!);
+        Assert.Equal(["en", "ru"], (await client.Http.GetFromJsonAsync<string[]>("api/languages/translation"))!);
+    }
+
+    [Fact]
     public async Task Failed_speech_returns_the_tokens()
     {
         var client = new ApiClient(factory);

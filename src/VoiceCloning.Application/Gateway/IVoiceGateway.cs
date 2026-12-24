@@ -10,7 +10,9 @@ public interface IVoiceGateway
     Task<SynthesizedSpeech> SynthesizeAsync(SynthesisRequest request, CancellationToken ct);
 }
 
-public sealed record GatewayCapabilities(IReadOnlyList<string> Languages);
+/// <param name="Languages">What voices speak.</param>
+/// <param name="Translations">What a text can be translated into.</param>
+public sealed record GatewayCapabilities(IReadOnlyList<string> Languages, IReadOnlyList<string> Translations);
 
 public sealed record SynthesisRequest(
     string Text, string Language, Stream Sample, string? SampleTranscript, bool AllowExternal);

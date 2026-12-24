@@ -7,10 +7,10 @@ Without an address the built-in stub is used.
 ## `GET /v1/capabilities`
 
 ```json
-{ "languages": ["en", "ru", "zh"] }
+{ "languages": ["en", "km", "ru"], "translations": ["en", "ru"] }
 ```
 
-Languages are ISO 639-1 codes.
+What voices speak and what a text can be translated into. Languages are ISO 639-1 codes.
 
 ## `POST /v1/translations`
 

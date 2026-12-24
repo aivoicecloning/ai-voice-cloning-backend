@@ -204,7 +204,7 @@ public sealed class SpeechService(
 
     private async Task ValidateLanguageAsync(string? language, CancellationToken ct)
     {
-        if (language is not null && !(await languages.GetAsync(ct)).Contains(language))
+        if (language is not null && !(await languages.GetAsync(ct)).Translations.Contains(language))
         {
             throw AppException.Validation("language_unsupported", "This language is not supported.");
         }

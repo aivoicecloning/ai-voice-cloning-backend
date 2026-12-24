@@ -16,7 +16,12 @@ public sealed class VoicesController(VoiceService voices, LanguageCatalog langua
 
     [HttpGet("languages")]
     [ResponseCache(Duration = 600)]
-    public Task<IReadOnlyList<string>> Languages(CancellationToken ct) => languages.GetAsync(ct);
+    public async Task<IReadOnlyList<string>> Languages(CancellationToken ct) => (await languages.GetAsync(ct)).Languages;
+
+    [HttpGet("languages/translation")]
+    [ResponseCache(Duration = 600)]
+    public async Task<IReadOnlyList<string>> TranslationLanguages(CancellationToken ct) =>
+        (await languages.GetAsync(ct)).Translations;
 
     [HttpGet("voices")]
     public async Task<IEnumerable<VoiceResponse>> List(string? language, CancellationToken ct) =>

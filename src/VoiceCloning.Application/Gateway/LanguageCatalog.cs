@@ -4,18 +4,18 @@ namespace VoiceCloning.Application.Gateway;
 public sealed class LanguageCatalog(IVoiceGateway gateway, TimeProvider clock)
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
-    private (IReadOnlyList<string> Languages, DateTimeOffset ExpiresAt)? _cached;
+    private (GatewayCapabilities Capabilities, DateTimeOffset ExpiresAt)? _cached;
 
-    public async Task<IReadOnlyList<string>> GetAsync(CancellationToken ct)
+    public async Task<GatewayCapabilities> GetAsync(CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         if (_cached is { } cached && cached.ExpiresAt > now)
         {
-            return cached.Languages;
+            return cached.Capabilities;
         }
 
         var capabilities = await gateway.GetCapabilitiesAsync(ct);
-        _cached = (capabilities.Languages, now + Lifetime);
-        return capabilities.Languages;
+        _cached = (capabilities, now + Lifetime);
+        return capabilities;
     }
 }

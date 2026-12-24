@@ -10,8 +10,10 @@ internal sealed class StubVoiceGateway : IVoiceGateway
     private const double SecondsPerCharacter = 0.06;
     private const double MaxSeconds = 20;
 
+    /// <summary>Voices speak more languages than there are translators for, as in the real gateway.</summary>
     public Task<GatewayCapabilities> GetCapabilitiesAsync(CancellationToken ct) =>
-        Task.FromResult(new GatewayCapabilities(["en", "ru", "es", "zh", "de", "fr"]));
+        Task.FromResult(
+            new GatewayCapabilities(["en", "ru", "es", "zh", "de", "fr", "km"], ["en", "ru", "es", "zh", "de", "fr"]));
 
     public Task<string> TranslateAsync(string text, string targetLanguage, CancellationToken ct) =>
         Task.FromResult($"[{targetLanguage}] {text}");
