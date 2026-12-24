@@ -9,7 +9,9 @@ namespace VoiceCloning.Application.Billing;
 
 public sealed record Checkout(Guid OrderId, Uri Url);
 
-/// <param name="Email">Asked only from people whose account has no email.</param>
+/// <param name="Email">
+/// For the receipt. Asked from people whose account has no email or has one the payment system refuses.
+/// </param>
 public sealed record NewOrder(string PackageId, string? Email, string? Locale, Uri ReturnUrl);
 
 public enum OrderState
@@ -42,7 +44,7 @@ public sealed class OrderService(
 
     public async Task<Checkout> CreateAsync(User user, NewOrder request, CancellationToken ct)
     {
-        var email = user.Email ?? request.Email?.Trim();
+        var email = string.IsNullOrWhiteSpace(request.Email) ? user.Email : request.Email.Trim();
         if (!IsEmail(email))
         {
             throw AppException.Validation("email_invalid", "An email for the receipt is needed.");

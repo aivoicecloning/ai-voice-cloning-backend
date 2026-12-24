@@ -29,7 +29,7 @@ All requests carry `Authorization: Bearer <PaymentGateway__ApiKey>`.
 | Request | Answer |
 |---|---|
 | `GET /v1/plans` | `{ "items": [{ "code": "start", "price": 5, "currency": "USD" }] }`. The code is the identifier of a package. Packages without a plan are not sold |
-| `POST /v1/checkouts` with `externalUserId`, `email`, `returnUrl`, `planCode`, `reference`, `locale`, `direct: true` and the header `Idempotency-Key` | `{ "id": "…", "url": "…" }`, where the address opens the page of the card at once |
+| `POST /v1/checkouts` with `externalUserId`, `email`, `returnUrl`, `planCode`, `reference`, `locale`, `direct: true` and the header `Idempotency-Key` | `{ "id": "…", "url": "…" }`, where the address opens the page of the card at once. `400` with the code `email_refused` means that the payment will go through with another email |
 | `GET /v1/checkouts/{id}` | `{ "status": "open" or "paid", "paymentStatus": "failed" or another }` |
 
 Notifications have the form `{ "id", "type", "data": { "externalUserId", "reference", "planCode", "isFull", "totalRefunded" } }`.

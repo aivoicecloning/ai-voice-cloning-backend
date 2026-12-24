@@ -30,6 +30,8 @@ public sealed class PaidApiFactory : ApiFactory
 
 internal sealed class FakePaymentGateway : HttpMessageHandler
 {
+    public const string RefusedEmail = "seller@example.com";
+
     private readonly ConcurrentDictionary<string, (string Status, string PaymentStatus)> _checkouts = new();
 
     /// <summary>The bodies of all requests to pay, by the order.</summary>
@@ -58,6 +60,11 @@ internal sealed class FakePaymentGateway : HttpMessageHandler
         if (request.Method == HttpMethod.Post)
         {
             var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(ct))!;
+            if (body["email"]!.GetValue<string>() == RefusedEmail)
+            {
+                return new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = JsonContent.Create(new { code = "email_refused" }) };
+            }
+
             var order = body["reference"]!.GetValue<string>();
             Assert.Equal(order, request.Headers.GetValues("Idempotency-Key").Single());
             Requests[order] = body;
@@ -115,7 +122,7 @@ public sealed class PaymentTests(PaidApiFactory factory) : IClassFixture<PaidApi
         var (client, _) = await SignInAsync();
         var body = new
         {
-            packageId = "start", returnPath = "/ru/app?project=1", locale = "ru", email = "other@example.com",
+            packageId = "start", returnPath = "/ru/app?project=1", locale = "ru",
             userId = Guid.NewGuid(), price = 0.01, tokens = 999_999_999,
         };
         var answer = await ApiClient.ReadAsync(await client.Http.PostAsJsonAsync("api/billing/orders", body));
@@ -124,7 +131,6 @@ public sealed class PaymentTests(PaidApiFactory factory) : IClassFixture<PaidApi
         Assert.Equal($"https://card.test/{order}", answer["url"]!.GetValue<string>());
         var request = factory.Payments.Requests[order];
         Assert.EndsWith("@example.com", request["email"]!.GetValue<string>());
-        Assert.NotEqual("other@example.com", request["email"]!.GetValue<string>());
         Assert.Equal(("start", "ru", true), (request["planCode"]!.GetValue<string>(), request["locale"]!.GetValue<string>(), request["direct"]!.GetValue<bool>()));
         Assert.Equal($"http://localhost/ru/app?project=1&order={order}", request["returnUrl"]!.GetValue<string>());
         Assert.Null(request["price"]);
@@ -150,6 +156,17 @@ public sealed class PaymentTests(PaidApiFactory factory) : IClassFixture<PaidApi
         var order = (await ApiClient.ReadAsync(await OrderAsync(client, email: " me@example.com ")))["orderId"]!.GetValue<string>();
 
         Assert.Equal("me@example.com", factory.Payments.Requests[order]["email"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Refused_email_can_be_replaced_with_another_one()
+    {
+        var (client, _) = await SignInAsync();
+
+        await ApiClient.AssertErrorAsync(await OrderAsync(client, email: FakePaymentGateway.RefusedEmail), 400, "email_refused");
+        var order = (await ApiClient.ReadAsync(await OrderAsync(client, email: "other@example.com")))["orderId"]!.GetValue<string>();
+
+        Assert.Equal("other@example.com", factory.Payments.Requests[order]["email"]!.GetValue<string>());
     }
 
     [Fact]

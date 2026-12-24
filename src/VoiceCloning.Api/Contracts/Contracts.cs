@@ -68,7 +68,7 @@ public sealed record TextWithRecordingsResponse(
             new TextRecordingResponse(job.Id, job.VoiceName, job.Language, job.Status, job.CreatedAt)));
 }
 
-/// <param name="Email">Needed only when the account has none.</param>
+/// <param name="Email">Needed when the account has none or the payment system refuses the one it has.</param>
 public sealed record CreateOrderRequest(
     [Required] string PackageId, [Required, MaxLength(300)] string ReturnPath, string? Email,
     [MaxLength(10)] string? Locale);

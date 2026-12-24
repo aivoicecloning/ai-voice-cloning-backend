@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Caching.Memory;
@@ -14,6 +15,9 @@ internal sealed class GatewayPaymentProvider(
 {
     public const string ClientName = "payment-gateway";
     private const string PricesKey = "payment-gateway-prices";
+
+    /// <summary>The same code in the answers of the gateway and of this API.</summary>
+    private const string EmailRefused = "email_refused";
     private static readonly TimeSpan PricesLifetime = TimeSpan.FromMinutes(1);
 
     /// <summary>The last known prices, for the time when the gateway does not answer.</summary>
@@ -90,9 +94,15 @@ internal sealed class GatewayPaymentProvider(
                     return await response.Content.ReadFromJsonAsync<T>(ct) ?? throw new JsonException("Empty answer.");
                 }
 
+                var answer = await response.Content.ReadAsStringAsync(ct);
+                if (response.StatusCode == HttpStatusCode.BadRequest && ReadCode(answer) == EmailRefused)
+                {
+                    throw AppException.Validation(EmailRefused, "The payment system does not accept this email.");
+                }
+
                 logger.LogError(
                     "The payment gateway answered {Status} to {Method} {Path}: {Answer}", (int)response.StatusCode,
-                    request.Method, request.RequestUri, await response.Content.ReadAsStringAsync(ct));
+                    request.Method, request.RequestUri, answer);
             }
             catch (Exception exception) when (exception is HttpRequestException or JsonException
                 || (exception is OperationCanceledException && !ct.IsCancellationRequested))
@@ -103,6 +113,11 @@ internal sealed class GatewayPaymentProvider(
 
         throw new AppException(ErrorKind.Unavailable, "service_unavailable", "The payment gateway is unavailable.");
     }
+
+    private static string? ReadCode(string answer) =>
+        JsonSerializer.Deserialize<Problem>(answer, JsonSerializerOptions.Web)?.Code;
+
+    private sealed record Problem(string? Code);
 
     private sealed record PlanList(IReadOnlyList<Plan> Items);
 
