@@ -36,6 +36,15 @@ A package without `Months` is bought once and its tokens do not expire.
 - A full refund or a dispute of the last payment ends the subscription at once.
 - An account with a subscription is deleted only after the gateway has accepted the cancellation.
 
+## Limits
+
+`Limits` of a package say what comes with it: how many voices and projects a person can have, how many recordings are made
+at the same time, and whether several texts can be voiced by one request. `Billing:FreeLimits` are for everybody else.
+
+- With several paid packages the best of every limit counts.
+- A subscription counts until the end of the paid time, a single purchase for ever, unless it was refunded completely.
+- Limits stop only something new. Nothing is deleted when a plan is over.
+
 ## What the backend expects from the gateway
 
 All requests carry `Authorization: Bearer <PaymentGateway__ApiKey>`.

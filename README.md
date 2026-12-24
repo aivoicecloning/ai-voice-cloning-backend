@@ -15,6 +15,7 @@ voice clone generator on .NET, PostgreSQL and RabbitMQ.
 - Text to speech in a cloned voice, with translation before synthesis
 - 62 ready voices in 30 languages
 - A job queue with repeats, recovery after failures and return of tokens
+- Plans with their own numbers of voices, projects and recordings at the same time
 - Google sign-in, token packages and visit statistics without third-party counters
 - Consent to clone a voice, and deletion of voices, recordings and the whole account
 

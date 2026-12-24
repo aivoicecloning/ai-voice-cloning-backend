@@ -20,6 +20,7 @@ public static class DependencyInjection
             .AddScoped<VoiceService>()
             .AddScoped<WalletService>()
             .AddScoped<SubscriptionService>()
+            .AddScoped<PlanService>()
             .AddScoped<OrderService>()
             .AddScoped<SpeechService>()
             .AddScoped<ProjectService>()

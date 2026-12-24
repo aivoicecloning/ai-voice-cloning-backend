@@ -17,7 +17,7 @@ public sealed record CreateSpeechCommand(
     Guid VoiceId, string Text, string? Language, bool AllowExternal, Guid? ProjectId, Guid? TextId = null);
 
 public sealed class SpeechService(
-    ISpeechJobRepository jobs, IProjectRepository projects, VoiceService voices, WalletService wallet, LanguageCatalog languages,
+    ISpeechJobRepository jobs, IProjectRepository projects, VoiceService voices, WalletService wallet, PlanService plans, LanguageCatalog languages,
     SpeechJobPublisher publisher, IFileStorage files, IUnitOfWork unitOfWork, IOptions<SpeechOptions> options, TimeProvider clock,
     ILogger<SpeechService> logger)
 {
@@ -43,7 +43,7 @@ public sealed class SpeechService(
 
     public async Task RequireFreeSlotAsync(Guid userId, CancellationToken ct)
     {
-        if (await jobs.CountActiveAsync(userId, ct) >= options.Value.MaxActiveJobs)
+        if (await jobs.CountActiveAsync(userId, ct) >= (await plans.GetLimitsAsync(userId, ct)).ActiveJobs)
         {
             throw new AppException(ErrorKind.Conflict, "too_many_active_jobs", "Wait for the current recordings.");
         }

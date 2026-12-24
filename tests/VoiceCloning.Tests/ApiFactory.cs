@@ -37,6 +37,11 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("DataProtection:KeysDirectory", Path.Combine(_files, "keys"));
         builder.UseSetting("Billing:TestPaymentsEnabled", "true");
         builder.UseSetting("Billing:SignUpBonus", "3000");
+        // Tests about something else must not stumble over the limits of a free account.
+        builder.UseSetting("Billing:FreeLimits:Voices", "20");
+        builder.UseSetting("Billing:FreeLimits:Projects", "100");
+        builder.UseSetting("Billing:FreeLimits:ActiveJobs", "3");
+        builder.UseSetting("Billing:FreeLimits:SeveralTexts", "true");
         builder.UseSetting("Speech:MaxAttempts", "1");
         builder.UseSetting("Admin:Emails:0", "admin@example.com");
         builder.UseSetting("RateLimits:ExpensivePerMinute", "10000");

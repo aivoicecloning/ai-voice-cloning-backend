@@ -12,7 +12,7 @@ public sealed record VoiceTextsCommand(
 public sealed record TextWithRecordings(ProjectText Text, IReadOnlyList<SpeechJobSummary> Recordings);
 
 public sealed class ProjectService(
-    IProjectRepository projects, ISpeechJobRepository jobs, SpeechService speech, WalletService wallet, IUnitOfWork unitOfWork,
+    IProjectRepository projects, ISpeechJobRepository jobs, SpeechService speech, WalletService wallet, PlanService plans, IUnitOfWork unitOfWork,
     IOptions<SpeechOptions> options, TimeProvider clock)
 {
     private const int MaxNameLength = 60;
@@ -36,7 +36,7 @@ public sealed class ProjectService(
     public async Task<Project> CreateAsync(Guid userId, string name, CancellationToken ct)
     {
         var project = Project.Create(userId, Validate(name), clock.GetUtcNow());
-        if (await projects.CountAsync(userId, ct) >= options.Value.MaxProjectsPerUser)
+        if (await projects.CountAsync(userId, ct) >= (await plans.GetLimitsAsync(userId, ct)).Projects)
         {
             throw new AppException(ErrorKind.Conflict, "project_limit_reached", "Delete a project before adding another.");
         }
@@ -148,6 +148,11 @@ public sealed class ProjectService(
         if (!command.Again && texts.Any(text => text.VoicedAt is not null))
         {
             throw AppException.NotFound("Text");
+        }
+
+        if (texts.Count > 1)
+        {
+            await plans.RequireSeveralTextsAsync(userId, ct);
         }
 
         await speech.RequireFreeSlotAsync(userId, ct);

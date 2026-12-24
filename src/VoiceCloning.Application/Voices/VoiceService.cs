@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using VoiceCloning.Application.Billing;
 using VoiceCloning.Application.Common;
 using VoiceCloning.Application.Gateway;
 using VoiceCloning.Domain.Voices;
@@ -11,7 +12,7 @@ public sealed record CreateVoiceCommand(
 
 public sealed class VoiceService(
     IVoiceRepository voices, IFileStorage files, IAudioNormalizer normalizer, LanguageCatalog languages,
-    IUnitOfWork unitOfWork, IOptions<VoiceOptions> options, TimeProvider clock, ILogger<VoiceService> logger)
+    PlanService plans, IUnitOfWork unitOfWork, IOptions<VoiceOptions> options, TimeProvider clock, ILogger<VoiceService> logger)
 {
     private const int MaxNameLength = 60;
     private const int MaxTranscriptLength = 1000;
@@ -115,7 +116,7 @@ public sealed class VoiceService(
             throw AppException.Validation("language_unsupported", "This language is not supported.");
         }
 
-        if (await voices.CountOwnedAsync(command.UserId, ct) >= options.Value.MaxVoicesPerUser)
+        if (await voices.CountOwnedAsync(command.UserId, ct) >= (await plans.GetLimitsAsync(command.UserId, ct)).Voices)
         {
             throw new AppException(ErrorKind.Conflict, "voice_limit_reached", "Delete a voice before adding another.");
         }
