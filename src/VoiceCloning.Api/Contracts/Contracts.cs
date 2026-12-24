@@ -90,7 +90,7 @@ public sealed record TextWithRecordingsResponse(
 /// <param name="Email">Needed when the account has none or the payment system refuses the one it has.</param>
 public sealed record CreateOrderRequest(
     [Required] string PackageId, [Required, MaxLength(300)] string ReturnPath, string? Email,
-    [MaxLength(10)] string? Locale, string? PromoCode = null);
+    [MaxLength(10)] string? Locale, string? PromoCode = null, [MaxLength(3)] string? Currency = null);
 
 public sealed record CheckoutResponse(Guid OrderId, Uri Url);
 

@@ -72,7 +72,7 @@ public abstract record GatewayNotification;
 /// <param name="Refund">Missing when the notification says that the order is paid.</param>
 /// <param name="Subscription">Missing for a single purchase.</param>
 public sealed record PaymentNotification(
-    Guid OrderId, Guid UserId, string PackageId, OrderRefund? Refund, PaidSubscription? Subscription) : GatewayNotification;
+    Guid OrderId, Guid UserId, string PlanCode, OrderRefund? Refund, PaidSubscription? Subscription) : GatewayNotification;
 
 /// <param name="PaidUntil">Missing when the notification is about a refund.</param>
 public sealed record PaidSubscription(Guid? Id, Guid PaymentId, DateTimeOffset? PaidAt, DateTimeOffset? PaidUntil);
@@ -88,11 +88,12 @@ public interface IPaymentProvider
     /// <summary>Orders are confirmed by the buyer, without money.</summary>
     bool IsTest { get; }
 
-    /// <summary>Prices by package. Null when the prices from the settings are used.</summary>
+    /// <summary>Prices by plan, see <see cref="TokenPackage.PlanIn"/>. Null when the prices from the settings are used.</summary>
     Task<IReadOnlyDictionary<string, PackagePrice>?> GetPricesAsync(CancellationToken ct);
 
     /// <summary>Returns the page where the card is entered.</summary>
-    Task<StartedCheckout> StartAsync(PaymentOrder order, Payer payer, Uri returnUrl, CancellationToken ct);
+    /// <param name="planCode">The package in the currency of the order.</param>
+    Task<StartedCheckout> StartAsync(PaymentOrder order, string planCode, Payer payer, Uri returnUrl, CancellationToken ct);
 
     Task<OrderState> GetStateAsync(PaymentOrder order, CancellationToken ct);
 

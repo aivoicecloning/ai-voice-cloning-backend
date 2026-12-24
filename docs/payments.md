@@ -51,7 +51,7 @@ All requests carry `Authorization: Bearer <PaymentGateway__ApiKey>`.
 
 | Request | Answer |
 |---|---|
-| `GET /v1/plans` | `{ "items": [{ "code": "start-month", "price": 5.99, "currency": "USD", "periodicity": "monthly", "allowsPromo": false }] }`. The code is the identifier of a package, the periodicity is `one_time`, `monthly` or `year`. Packages without a plan of the same length are not sold |
+| `GET /v1/plans` | `{ "items": [{ "code": "start-month", "price": 5.99, "currency": "USD", "periodicity": "monthly", "allowsPromo": false }] }`. The code is the identifier of a package, the periodicity is `one_time`, `monthly` or `year`. Packages without a plan of the same length are not sold. The same package in another currency is one more plan with the currency in its code, such as `start-month-eur`; the order names it when the buyer chooses that currency |
 | `POST /v1/checkouts` with `externalUserId`, `email`, `returnUrl`, `planCode`, `reference`, `locale`, `promoCode`, `direct: true` and the header `Idempotency-Key` | `{ "id": "…", "url": "…" }`, where the address opens the page of the card at once. `400` with the code `email_refused` means that the payment will go through with another email, `promo_refused` and `promo_not_allowed` that it will without the promo code. `409` with `already_subscribed` means that there is a subscription already |
 | `GET /v1/checkouts/{id}` | `{ "status": "open" or "paid", "paymentStatus": "failed" or another }` |
 | `POST /v1/subscriptions/{id}/cancel` | The subscription. The gateway repeats the cancellation by itself if the payment system does not answer |

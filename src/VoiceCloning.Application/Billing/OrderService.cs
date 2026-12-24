@@ -12,7 +12,8 @@ public sealed record Checkout(Guid OrderId, Uri Url);
 /// <param name="Email">
 /// For the receipt. Asked from people whose account has no email or has one the payment system refuses.
 /// </param>
-public sealed record NewOrder(string PackageId, string? Email, string? Locale, string? PromoCode, Uri ReturnUrl);
+/// <param name="Currency">The main one of the package when missing.</param>
+public sealed record NewOrder(string PackageId, string? Currency, string? Email, string? Locale, string? PromoCode, Uri ReturnUrl);
 
 public enum OrderState
 {
@@ -37,15 +38,24 @@ public sealed class OrderService(
     {
         var packages = options.Value.Packages;
         return await payments.GetPricesAsync(ct) is not { } prices
-            ? packages
+            ? [.. packages.Select(p => p with { Prices = WithMain(p.Prices, p.Price, p.Currency) })]
             : [.. packages
                 // A plan with another period would take money for something else than the page promises.
                 .Where(p => prices.TryGetValue(p.Id, out var price) && price.Months == p.Months)
                 .Select(p => p with
                 {
                     Price = prices[p.Id].Amount, Currency = prices[p.Id].Currency, AcceptsPromo = prices[p.Id].AcceptsPromo,
+                    Prices = WithMain(FindOtherPrices(p, prices), prices[p.Id].Amount, prices[p.Id].Currency),
                 })];
     }
+
+    private static Dictionary<string, decimal> FindOtherPrices(TokenPackage package, IReadOnlyDictionary<string, PackagePrice> plans) =>
+        plans
+            .Where(plan => plan.Key == TokenPackage.PlanIn(plan.Value.Currency, package.Id) && plan.Value.Months == package.Months)
+            .ToDictionary(plan => plan.Value.Currency, plan => plan.Value.Amount);
+
+    private static Dictionary<string, decimal> WithMain(IReadOnlyDictionary<string, decimal> others, decimal price, string currency) =>
+        new(others) { [currency] = price };
 
     public async Task<Checkout> CreateAsync(User user, NewOrder request, CancellationToken ct)
     {
@@ -57,6 +67,12 @@ public sealed class OrderService(
 
         var package = (await GetPackagesAsync(ct)).FirstOrDefault(p => p.Id == request.PackageId)
             ?? throw AppException.NotFound("Package");
+        var currency = request.Currency ?? package.Currency;
+        if (!package.Prices.TryGetValue(currency, out var price))
+        {
+            throw AppException.NotFound("Price");
+        }
+
         var promoCode = string.IsNullOrWhiteSpace(request.PromoCode) ? null : request.PromoCode.Trim();
         if (promoCode is not null && !package.AcceptsPromo)
         {
@@ -69,12 +85,13 @@ public sealed class OrderService(
         }
 
         var order = new PaymentOrder(
-            user.Id, package.Id, package.Tokens, package.Months, package.Price, package.Currency, clock.GetUtcNow());
+            user.Id, package.Id, package.Tokens, package.Months, price, currency, clock.GetUtcNow());
         orders.Add(order);
         await unitOfWork.SaveChangesAsync(ct);
 
         var returnUrl = AddOrder(request.ReturnUrl, order.Id);
-        var started = await payments.StartAsync(order, new Payer(email!, request.Locale, promoCode), returnUrl, ct);
+        var planCode = currency == package.Currency ? package.Id : TokenPackage.PlanIn(currency, package.Id);
+        var started = await payments.StartAsync(order, planCode, new Payer(email!, request.Locale, promoCode), returnUrl, ct);
         order.StartCheckout(started.Id);
         await unitOfWork.SaveChangesAsync(ct);
         return new Checkout(order.Id, started.Url);
@@ -117,7 +134,8 @@ public sealed class OrderService(
     private async Task HandleAsync(PaymentNotification notification, CancellationToken ct)
     {
         var order = await orders.FindAsync(notification.OrderId, ct);
-        if (order is null || order.UserId != notification.UserId || order.PackageId != notification.PackageId)
+        if (order is null || order.UserId != notification.UserId
+            || (notification.PlanCode != order.PackageId && notification.PlanCode != TokenPackage.PlanIn(order.Currency, order.PackageId)))
         {
             logger.LogError("A payment notification does not match order {OrderId}", notification.OrderId);
             throw AppException.NotFound("Order");

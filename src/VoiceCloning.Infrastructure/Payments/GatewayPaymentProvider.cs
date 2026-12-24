@@ -52,7 +52,7 @@ internal sealed class GatewayPaymentProvider(
         return cache.Set(PricesKey, _lastPrices, PricesLifetime);
     }
 
-    public async Task<StartedCheckout> StartAsync(PaymentOrder order, Payer payer, Uri returnUrl, CancellationToken ct)
+    public async Task<StartedCheckout> StartAsync(PaymentOrder order, string planCode, Payer payer, Uri returnUrl, CancellationToken ct)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, "v1/checkouts")
         {
@@ -61,7 +61,7 @@ internal sealed class GatewayPaymentProvider(
                 externalUserId = order.UserId,
                 email = payer.Email,
                 returnUrl,
-                planCode = order.PackageId,
+                planCode,
                 reference = order.Id,
                 locale = payer.Locale,
                 promoCode = payer.PromoCode,

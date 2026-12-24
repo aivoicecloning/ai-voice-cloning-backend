@@ -13,7 +13,7 @@ internal sealed class TestPaymentProvider(IOptions<BillingOptions> options) : IP
     public Task<IReadOnlyDictionary<string, PackagePrice>?> GetPricesAsync(CancellationToken ct) =>
         Task.FromResult<IReadOnlyDictionary<string, PackagePrice>?>(null);
 
-    public Task<StartedCheckout> StartAsync(PaymentOrder order, Payer payer, Uri returnUrl, CancellationToken ct) =>
+    public Task<StartedCheckout> StartAsync(PaymentOrder order, string planCode, Payer payer, Uri returnUrl, CancellationToken ct) =>
         IsTest
             ? Task.FromResult(new StartedCheckout(null, returnUrl))
             : throw new AppException(ErrorKind.Unavailable, "service_unavailable", "Payments are not set up.");

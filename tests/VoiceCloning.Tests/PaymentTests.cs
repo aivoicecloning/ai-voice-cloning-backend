@@ -58,6 +58,10 @@ internal sealed class FakePaymentGateway : HttpMessageHandler
                     new { code = "payg", price = 6.50, currency = "EUR", periodicity = "one_time", allowsPromo = false },
                     new { code = "studio-month", price = 40.00, currency = "EUR", periodicity = "monthly", allowsPromo = true },
                     new { code = "studio-year", price = 336.00, currency = "EUR", periodicity = "year", allowsPromo = true },
+                    new { code = "payg-rub", price = 600.00, currency = "RUB", periodicity = "one_time", allowsPromo = false },
+                    // Neither the period nor the code is right.
+                    new { code = "studio-year-rub", price = 1.00, currency = "RUB", periodicity = "monthly", allowsPromo = true },
+                    new { code = "payg-usd", price = 1.00, currency = "GBP", periodicity = "one_time", allowsPromo = false },
                     // Sold for another period than the page says.
                     new { code = "start-year", price = 5.00, currency = "EUR", periodicity = "monthly", allowsPromo = false },
                     new { code = "unknown-here", price = 1.00, currency = "EUR", periodicity = "one_time", allowsPromo = false },
@@ -127,6 +131,39 @@ public sealed class PaymentTests(PaidApiFactory factory) : IClassFixture<PaidApi
             ],
             packages.Select(p => (p!["id"]!.GetValue<string>(), p["tokens"]!.GetValue<int>(), p["months"]!.GetValue<int>(),
                 p["price"]!.GetValue<decimal>(), p["acceptsPromo"]!.GetValue<bool>())));
+    }
+
+    [Fact]
+    public async Task Prices_in_other_currencies_are_plans_of_their_own()
+    {
+        var packages = (await ApiClient.ReadAsync(await factory.CreateClient().GetAsync("api/billing/packages"))).AsArray();
+
+        var prices = packages.ToDictionary(p => p!["id"]!.GetValue<string>(), p => p!["prices"]!.Deserialize<Dictionary<string, decimal>>());
+        Assert.Equal(new Dictionary<string, decimal> { ["EUR"] = 6.50m, ["RUB"] = 600m }, prices["payg"]);
+        Assert.Equal(new Dictionary<string, decimal> { ["EUR"] = 336m }, prices["studio-year"]);
+    }
+
+    [Fact]
+    public async Task The_chosen_currency_is_charged()
+    {
+        var (client, user) = await SignInAsync();
+        var order = (await ApiClient.ReadAsync(await OrderAsync(client, currency: "RUB")))["orderId"]!.GetValue<string>();
+        Assert.Equal("payg-rub", factory.Payments.Requests[order]["planCode"]!.GetValue<string>());
+
+        Assert.Equal(HttpStatusCode.NoContent, await NotifyAsync("payment.succeeded", order, user, package: "payg-rub"));
+        Assert.Equal(SignUpBonus + StartTokens, await client.GetBalanceAsync());
+
+        // Half of the money in the same currency is half of the tokens.
+        await NotifyAsync("payment.refunded", order, user, package: "payg-rub", totalRefunded: 300m);
+        Assert.Equal(SignUpBonus + (StartTokens / 2), await client.GetBalanceAsync());
+    }
+
+    [Fact]
+    public async Task A_currency_without_a_price_is_refused()
+    {
+        var (client, _) = await SignInAsync();
+        Assert.Equal(HttpStatusCode.NotFound, (await OrderAsync(client, currency: "USD")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await OrderAsync(client, package: "studio-year", currency: "RUB")).StatusCode);
     }
 
     [Fact]
@@ -456,8 +493,8 @@ public sealed class PaymentTests(PaidApiFactory factory) : IClassFixture<PaidApi
         return (client, factory.Payments.Requests[order]["externalUserId"]!.GetValue<string>());
     }
 
-    private static Task<HttpResponseMessage> OrderAsync(ApiClient client, string returnPath = "/app", string? email = null, string package = "payg", string? promoCode = null) =>
-        client.Http.PostAsJsonAsync("api/billing/orders", new { packageId = package, returnPath, email, promoCode });
+    private static Task<HttpResponseMessage> OrderAsync(ApiClient client, string returnPath = "/app", string? email = null, string package = "payg", string? promoCode = null, string? currency = null) =>
+        client.Http.PostAsJsonAsync("api/billing/orders", new { packageId = package, returnPath, email, promoCode, currency });
 
     private static async Task<string> CreateOrderAsync(ApiClient client) =>
         (await ApiClient.ReadAsync(await OrderAsync(client)))["orderId"]!.GetValue<string>();

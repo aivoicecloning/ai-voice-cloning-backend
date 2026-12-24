@@ -33,7 +33,7 @@ public sealed class BillingController(OrderService orders, SubscriptionService s
 
         var returnUrl = new Uri(new Uri($"{Request.Scheme}://{Request.Host}"), request.ReturnPath);
         var checkout = await orders.CreateAsync(
-            user, new NewOrder(request.PackageId, request.Email, request.Locale, request.PromoCode, returnUrl), ct);
+            user, new NewOrder(request.PackageId, request.Currency, request.Email, request.Locale, request.PromoCode, returnUrl), ct);
         return new CheckoutResponse(checkout.OrderId, checkout.Url);
     }
 
