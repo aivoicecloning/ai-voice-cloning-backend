@@ -1,3 +1,4 @@
+using VoiceCloning.Application.Common;
 using VoiceCloning.Application.Identity;
 using VoiceCloning.Application.Speech;
 using VoiceCloning.Application.Support;
@@ -10,14 +11,14 @@ internal sealed class MaintenanceService(IServiceScopeFactory scopes, ILogger<Ma
     : BackgroundService
 {
     protected override Task ExecuteAsync(CancellationToken stoppingToken) => Task.WhenAll(
-        RepeatAsync<ISpeechJobRecovery>(TimeSpan.FromSeconds(15), (recovery, ct) => recovery.RunAsync(ct), stoppingToken),
-        RepeatAsync<IVoiceTrainingPass>(TimeSpan.FromSeconds(15), (pass, ct) => pass.RunAsync(ct), stoppingToken),
-        RepeatAsync<IWebhookDeliveryPass>(TimeSpan.FromSeconds(15), (pass, ct) => pass.RunAsync(ct), stoppingToken),
-        RepeatAsync<IGuestRetention>(TimeSpan.FromHours(1), (retention, ct) => retention.RunAsync(ct), stoppingToken),
-        RepeatAsync<SupportNotifier>(TimeSpan.FromMinutes(1), (notifier, ct) => notifier.RunAsync(ct), stoppingToken));
+        RepeatAsync<ISpeechJobRecovery>(TimeSpan.FromSeconds(15), stoppingToken),
+        RepeatAsync<IVoiceTrainingPass>(TimeSpan.FromSeconds(15), stoppingToken),
+        RepeatAsync<IWebhookDeliveryPass>(TimeSpan.FromSeconds(15), stoppingToken),
+        RepeatAsync<IGuestRetention>(TimeSpan.FromHours(1), stoppingToken),
+        RepeatAsync<ISupportNotifier>(TimeSpan.FromMinutes(1), stoppingToken));
 
     private async Task RepeatAsync<TPass>(
-        TimeSpan period, Func<TPass, CancellationToken, Task> run, CancellationToken ct) where TPass : notnull
+        TimeSpan period, CancellationToken ct) where TPass : IBackgroundPass
     {
         using var timer = new PeriodicTimer(period);
         while (await timer.WaitForNextTickAsync(ct))
@@ -25,7 +26,7 @@ internal sealed class MaintenanceService(IServiceScopeFactory scopes, ILogger<Ma
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
-                await run(scope.ServiceProvider.GetRequiredService<TPass>(), ct);
+                await scope.ServiceProvider.GetRequiredService<TPass>().RunAsync(ct);
             }
             catch (Exception exception) when (!ct.IsCancellationRequested)
             {

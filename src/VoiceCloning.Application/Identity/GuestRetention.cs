@@ -1,3 +1,4 @@
+using VoiceCloning.Application.Common;
 using Microsoft.Extensions.Options;
 
 namespace VoiceCloning.Application.Identity;
@@ -9,10 +10,7 @@ public sealed class RetentionOptions
     public int GuestDays { get; init; } = 30;
 }
 
-public interface IGuestRetention
-{
-    Task RunAsync(CancellationToken ct);
-}
+public interface IGuestRetention : IBackgroundPass;
 
 /// <summary>Deletes guests and their voice samples after the promised retention period.</summary>
 internal sealed class GuestRetention(

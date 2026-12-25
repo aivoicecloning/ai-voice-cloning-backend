@@ -12,7 +12,7 @@ namespace VoiceCloning.Infrastructure.Identity;
 /// Sends one webhook without redirects. DNS is resolved inside the connect callback and private addresses are refused,
 /// so a receiver host cannot turn the worker into a client of the internal network.
 /// </summary>
-internal sealed class WebhookSender(IHttpClientFactory clients) : IWebhookSender
+internal sealed class WebhookSender(IHttpClientFactory clients, TimeProvider clock) : IWebhookSender
 {
     public const string ClientName = "api-webhooks";
 
@@ -27,7 +27,7 @@ internal sealed class WebhookSender(IHttpClientFactory clients) : IWebhookSender
         {
             Content = new StringContent(delivery.Payload, Encoding.UTF8, "application/json"),
         };
-        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+        var timestamp = clock.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
         request.Headers.Add("X-VoiceCloning-Delivery", delivery.Id.ToString());
         request.Headers.Add("X-VoiceCloning-Event", delivery.EventType);
         request.Headers.Add("X-VoiceCloning-Timestamp", timestamp);

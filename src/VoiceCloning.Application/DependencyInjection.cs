@@ -27,7 +27,7 @@ public static class DependencyInjection
             .AddScoped<IWebhookDeliveryPass, WebhookDeliveryPass>()
             .AddScoped<IUserDataEraser, UserDataEraser>()
             .AddScoped<IGuestRetention, GuestRetention>()
-            .AddScoped<SupportNotifier>()
+            .AddScoped<ISupportNotifier, SupportNotifier>()
             .AddScoped<IVoiceReader, VoiceReader>()
             .AddScoped<IVoiceOwnership, VoiceOwnership>()
             .AddScoped<VoiceService>()
@@ -70,8 +70,14 @@ public static class DependencyInjection
             .AddScoped<IProjectService>(sp => sp.GetRequiredService<ProjectService>())
             .AddScoped<IProjectCleanup>(sp => sp.GetRequiredService<ProjectService>())
             .AddScoped<ISpeechJobPublisher, SpeechJobPublisher>()
+            .AddScoped<ISpeechFailureHandler, SpeechFailureHandler>()
             .AddScoped<ISpeechJobProcessor, SpeechJobProcessor>()
             .AddScoped<ISpeechJobRecovery, SpeechJobRecovery>()
             .AddScoped<SupportService>()
-            .AddScoped<AnalyticsService>();
+            .AddScoped<ISupportService>(sp => sp.GetRequiredService<SupportService>())
+            .AddScoped<ISupportCleanup>(sp => sp.GetRequiredService<SupportService>())
+            .AddScoped<IAnalyticsCleanup>(sp => sp.GetRequiredService<IAnalyticsRepository>())
+            .AddScoped<AnalyticsService>()
+            .AddScoped<IAnalyticsTracker>(sp => sp.GetRequiredService<AnalyticsService>())
+            .AddScoped<IAnalyticsQueries>(sp => sp.GetRequiredService<AnalyticsService>());
 }

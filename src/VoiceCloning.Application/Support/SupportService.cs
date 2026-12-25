@@ -19,12 +19,27 @@ public interface ISupportRepository
 /// <param name="Email">Needed when the account has none.</param>
 public sealed record NewSupportMessage(string Subject, string Text, string? Email, IReadOnlyList<Stream> Images);
 
-public sealed class SupportService(
-    ISupportRepository messages, IFileStorage files, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<SupportService> logger)
+public static class SupportLimits
 {
     public const int MaxImages = 5;
     public const int MaxImageBytes = 10 * 1024 * 1024;
+}
 
+public interface ISupportService
+{
+    Task SendAsync(User user, NewSupportMessage message, CancellationToken ct);
+    Task<IReadOnlyList<SupportMessage>> ListAsync(CancellationToken ct);
+    Task<(Stream Content, string Type)> OpenImageAsync(Guid messageId, int index, CancellationToken ct);
+}
+
+public interface ISupportCleanup
+{
+    Task DeleteAllAsync(Guid userId, CancellationToken ct);
+}
+
+internal sealed class SupportService(
+    ISupportRepository messages, IFileStorage files, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<SupportService> logger) : ISupportService, ISupportCleanup
+{
     private const int MaxSubjectLength = 150;
     private const int MaxTextLength = 5000;
     private const int MaxPerDay = 10;
@@ -92,7 +107,7 @@ public sealed class SupportService(
         foreach (var image in images)
         {
             using var content = new MemoryStream();
-            if (images.Count <= MaxImages && image.Length <= MaxImageBytes)
+            if (images.Count <= SupportLimits.MaxImages && image.Length <= SupportLimits.MaxImageBytes)
             {
                 await image.CopyToAsync(content, ct);
             }

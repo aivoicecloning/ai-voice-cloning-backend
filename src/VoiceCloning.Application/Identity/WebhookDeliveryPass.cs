@@ -4,10 +4,7 @@ using VoiceCloning.Domain.Identity;
 
 namespace VoiceCloning.Application.Identity;
 
-public interface IWebhookDeliveryPass
-{
-    Task RunAsync(CancellationToken ct);
-}
+public interface IWebhookDeliveryPass : IBackgroundPass;
 
 /// <summary>
 /// Sends queued webhooks. Delivery is at-least-once; the event ID lets receivers ignore a repeated one.

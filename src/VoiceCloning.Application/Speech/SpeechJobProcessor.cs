@@ -1,7 +1,5 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using VoiceCloning.Application.Billing;
 using VoiceCloning.Application.Common;
 using VoiceCloning.Application.Gateway;
 using VoiceCloning.Application.Identity;
@@ -13,14 +11,13 @@ namespace VoiceCloning.Application.Speech;
 public interface ISpeechJobProcessor
 {
     Task ProcessAsync(Guid jobId, CancellationToken ct);
-    Task RecoverAbandonedAsync(SpeechJob job, CancellationToken ct);
 }
 
 /// <summary>Runs one queued job. Duplicate deliveries are harmless: only one worker can start a job.</summary>
 internal sealed class SpeechJobProcessor(
-    ISpeechJobRepository jobs, IVoiceReader voices, ISpeechGateway gateway, ISpeechBilling wallet, IFileStorage files,
+    ISpeechJobRepository jobs, IVoiceReader voices, ISpeechGateway gateway, ISpeechFailureHandler failures, IFileStorage files,
     ITrainingFiles trainingFiles, IWebhookEventWriter webhooks,
-    IUnitOfWork unitOfWork, IOptions<SpeechOptions> options, TimeProvider clock, ILogger<SpeechJobProcessor> logger) : ISpeechJobProcessor
+    IUnitOfWork unitOfWork, TimeProvider clock, ILogger<SpeechJobProcessor> logger) : ISpeechJobProcessor
 {
     /// <summary>A recording may wait long for its turn at the engine.</summary>
     private static readonly TimeSpan AdapterLinkLifetime = TimeSpan.FromHours(6);
@@ -44,17 +41,13 @@ internal sealed class SpeechJobProcessor(
         }
         catch (VoiceGatewayException exception)
         {
-            await HandleFailureAsync(job, exception.Code, exception.IsTransient, exception, ct);
+            await failures.HandleFailureAsync(job, exception.Code, exception.IsTransient, exception, ct);
         }
         catch (AppException exception)
         {
-            await HandleFailureAsync(job, "voice_unavailable", isTransient: false, exception, ct);
+            await failures.HandleFailureAsync(job, "voice_unavailable", isTransient: false, exception, ct);
         }
     }
-
-    /// <summary>Gives up on a job whose worker disappeared, or puts it back when attempts remain.</summary>
-    public Task RecoverAbandonedAsync(SpeechJob job, CancellationToken ct) =>
-        HandleFailureAsync(job, "generation_failed", isTransient: true, exception: null, ct);
 
     private async Task<bool> TryStartAsync(SpeechJob job, CancellationToken ct)
     {
@@ -108,36 +101,5 @@ internal sealed class SpeechJobProcessor(
             job.SetTranslation(translation);
             await unitOfWork.SaveChangesAsync(ct);
         }
-    }
-
-    private async Task HandleFailureAsync(
-        SpeechJob job, string errorCode, bool isTransient, Exception? exception, CancellationToken ct)
-    {
-        var willRetry = isTransient && job.Attempts < options.Value.MaxAttempts;
-        logger.LogWarning(
-            exception, "Speech job {JobId} attempt {Attempt} failed with {ErrorCode}, retry {WillRetry}",
-            job.Id, job.Attempts, errorCode, willRetry);
-
-        if (willRetry)
-        {
-            job.ReturnToQueue(clock.GetUtcNow());
-        }
-        else
-        {
-            // Refund before the final status: if the process dies in between, the refund is not lost.
-            await wallet.RefundAsync(job.UserId, job.Id, job.ApiKeyId, ct);
-            job.Fail(errorCode, clock.GetUtcNow());
-            await webhooks.NotifyAsync(job.ApiKeyId, job.UserId, WebhookEvents.SpeechFailed, new
-            {
-                jobId = job.Id,
-                projectId = job.ProjectId,
-                status = "failed",
-                language = job.Language,
-                cost = job.Cost,
-                errorCode = job.ErrorCode,
-            }, ct);
-        }
-
-        await unitOfWork.SaveChangesAsync(ct);
     }
 }

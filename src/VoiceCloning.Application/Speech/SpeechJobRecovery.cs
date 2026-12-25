@@ -1,20 +1,18 @@
+using VoiceCloning.Application.Common;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using VoiceCloning.Domain.Speech;
 
 namespace VoiceCloning.Application.Speech;
 
-public interface ISpeechJobRecovery
-{
-    Task RunAsync(CancellationToken ct);
-}
+public interface ISpeechJobRecovery : IBackgroundPass;
 
 /// <summary>
 /// The database is the source of truth and the broker only speeds things up. This pass republishes jobs whose message
 /// was lost or delayed for a retry, and rescues jobs whose worker crashed.
 /// </summary>
 internal sealed class SpeechJobRecovery(
-    ISpeechJobRepository jobs, ISpeechJobProcessor processor, ISpeechJobPublisher publisher, ISpeechQueue queue,
+    ISpeechJobRepository jobs, ISpeechFailureHandler failures, ISpeechJobPublisher publisher, ISpeechQueue queue,
     IOptions<SpeechOptions> options, TimeProvider clock, ILogger<SpeechJobRecovery> logger) : ISpeechJobRecovery
 {
     private const int BatchSize = 100;
@@ -26,7 +24,7 @@ internal sealed class SpeechJobRecovery(
             SpeechJobStatus.Running, now - options.Value.AbandonedAfter, BatchSize, ct);
         foreach (var job in abandoned)
         {
-            await processor.RecoverAbandonedAsync(job, ct);
+            await failures.RecoverAbandonedAsync(job, ct);
         }
 
         var published = await PublishAsync(

@@ -9,9 +9,9 @@ namespace VoiceCloning.Api.Controllers;
 
 [ApiController]
 [Route("api/support")]
-public sealed class SupportController(SupportService support, ICurrentUser currentUser) : ControllerBase
+public sealed class SupportController(ISupportService support, ICurrentUser currentUser) : ControllerBase
 {
-    private const long MaxUploadBytes = (SupportService.MaxImages * SupportService.MaxImageBytes) + (1024 * 1024);
+    private const long MaxUploadBytes = (SupportLimits.MaxImages * SupportLimits.MaxImageBytes) + (1024 * 1024);
 
     [HttpPost]
     [RequestSizeLimit(MaxUploadBytes)]

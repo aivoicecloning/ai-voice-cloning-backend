@@ -50,7 +50,7 @@ public sealed class SupportNotifierTests(ApiFactory factory) : IClassFixture<Api
     private static async Task RunAsync(WebApplicationFactory<Program> host)
     {
         await using var scope = host.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<SupportNotifier>().RunAsync(default);
+        await scope.ServiceProvider.GetRequiredService<ISupportNotifier>().RunAsync(default);
     }
 
     private sealed class FakeMailer : ISupportMailer

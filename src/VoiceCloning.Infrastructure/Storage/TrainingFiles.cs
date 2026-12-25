@@ -11,12 +11,14 @@ namespace VoiceCloning.Infrastructure.Storage;
 /// </summary>
 internal sealed class TrainingFiles : ITrainingFiles, IDisposable
 {
+    private readonly TimeProvider _clock;
     private readonly string _bucket;
     private readonly AmazonS3Client? _client;
     private readonly AmazonS3Client? _signer;
 
-    public TrainingFiles(IOptions<StorageOptions> options)
+    public TrainingFiles(IOptions<StorageOptions> options, TimeProvider clock)
     {
+        _clock = clock;
         var training = options.Value.Training;
         _bucket = training.Bucket;
         if (_bucket.Length > 0)
@@ -55,7 +57,7 @@ internal sealed class TrainingFiles : ITrainingFiles, IDisposable
     {
         var request = new GetPreSignedUrlRequest
         {
-            BucketName = _bucket, Key = key, Verb = verb, Expires = DateTime.UtcNow + lifetime,
+            BucketName = _bucket, Key = key, Verb = verb, Expires = _clock.GetUtcNow().UtcDateTime + lifetime,
             Protocol = _signer!.Config.ServiceURL.StartsWith("https", StringComparison.Ordinal)
                 ? Protocol.HTTPS
                 : Protocol.HTTP,

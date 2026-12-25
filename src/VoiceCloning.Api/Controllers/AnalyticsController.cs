@@ -10,13 +10,13 @@ namespace VoiceCloning.Api.Controllers;
 
 [ApiController]
 [Route("api/analytics")]
-public sealed class AnalyticsController(AnalyticsService analytics, ICurrentUser currentUser) : ControllerBase
+public sealed class AnalyticsController(IAnalyticsTracker tracker, IAnalyticsQueries analytics, ICurrentUser currentUser) : ControllerBase
 {
     [HttpPost("events")]
     [EnableRateLimiting(Policies.Analytics)]
     public async Task<NoContentResult> Track(TrackEventRequest request, CancellationToken ct)
     {
-        await analytics.TrackAsync(
+        await tracker.TrackAsync(
             new TrackEventCommand(
                 request.Name, request.Path, request.Locale, request.Referrer, request.VisitorId, currentUser.Id,
                 User.FindFirstValue(ClaimTypes.Email), ClientNetwork.IpAddress(HttpContext), ClientNetwork.Country(Request)), ct);

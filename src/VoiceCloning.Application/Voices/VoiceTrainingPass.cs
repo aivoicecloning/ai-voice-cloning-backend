@@ -7,10 +7,7 @@ using VoiceCloning.Domain.Voices;
 
 namespace VoiceCloning.Application.Voices;
 
-public interface IVoiceTrainingPass
-{
-    Task RunAsync(CancellationToken ct);
-}
+public interface IVoiceTrainingPass : IBackgroundPass;
 
 /// <summary>
 /// Moves every unfinished training one step on: orders it, looks how it is going, takes the result. All state is in the

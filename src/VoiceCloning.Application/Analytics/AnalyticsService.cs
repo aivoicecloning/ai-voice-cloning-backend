@@ -4,13 +4,17 @@ using VoiceCloning.Domain.Analytics;
 
 namespace VoiceCloning.Application.Analytics;
 
-public interface IAnalyticsRepository
+public interface IAnalyticsCleanup
+{
+    Task DeleteAllForUserAsync(Guid userId, CancellationToken ct);
+}
+
+public interface IAnalyticsRepository : IAnalyticsCleanup
 {
     void Add(AnalyticsEvent analyticsEvent);
     Task<AnalyticsSummary> SummarizeAsync(AnalyticsPeriod period, CancellationToken ct);
     Task<AnalyticsUsersSummary> SummarizeUsersAsync(
         AnalyticsPeriod period, AnalyticsUsersFilter filter, CancellationToken ct);
-    Task DeleteAllForUserAsync(Guid userId, CancellationToken ct);
 }
 
 public sealed record TrackEventCommand(
@@ -42,7 +46,19 @@ public static class AnalyticsTools
     public static readonly string[] Names = ["voice_created", "speech_created"];
 }
 
-public sealed partial class AnalyticsService(IAnalyticsRepository events, IUnitOfWork unitOfWork, TimeProvider clock)
+public interface IAnalyticsTracker
+{
+    Task TrackAsync(TrackEventCommand command, CancellationToken ct);
+}
+
+public interface IAnalyticsQueries
+{
+    Task<AnalyticsSummary> SummarizeAsync(int days, DateOnly? from, DateOnly? to, CancellationToken ct);
+    Task<AnalyticsUsersSummary> SummarizeUsersAsync(
+        int days, DateOnly? from, DateOnly? to, AnalyticsUsersFilter filter, CancellationToken ct);
+}
+
+internal sealed partial class AnalyticsService(IAnalyticsRepository events, IUnitOfWork unitOfWork, TimeProvider clock) : IAnalyticsTracker, IAnalyticsQueries
 {
     public async Task TrackAsync(TrackEventCommand command, CancellationToken ct)
     {
