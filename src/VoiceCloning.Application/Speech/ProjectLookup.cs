@@ -12,13 +12,14 @@ internal interface IProjectLookup
         Guid id, Guid userId, IReadOnlyList<Guid> textIds, CancellationToken ct);
 }
 
-internal sealed class ProjectLookup(IProjectRepository projects, IOptions<SpeechOptions> options) : IProjectLookup
+internal sealed class ProjectLookup(
+    IProjectRepository projects, IProjectTextRepository texts, IOptions<SpeechOptions> options) : IProjectLookup
 {
     public async Task<Project> GetAsync(Guid id, Guid userId, CancellationToken ct) =>
         await projects.FindAsync(id, userId, ct) ?? throw AppException.NotFound("Project");
 
     public async Task<IReadOnlyList<ProjectText>> GetTextsAsync(Guid id, Guid userId, CancellationToken ct) =>
-        await projects.ListTextsAsync((await GetAsync(id, userId, ct)).Id, ct);
+        await texts.ListTextsAsync((await GetAsync(id, userId, ct)).Id, ct);
 
     /// <summary>Returns the texts in the order they were added.</summary>
     public async Task<IReadOnlyList<ProjectText>> FindTextsAsync(

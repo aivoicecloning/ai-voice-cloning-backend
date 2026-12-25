@@ -8,7 +8,7 @@ public interface ISpeechJobPublisher
 }
 
 /// <summary>Tells the workers about a job that is already saved as published.</summary>
-internal sealed class SpeechJobPublisher(ISpeechJobRepository jobs, ISpeechQueue queue) : ISpeechJobPublisher
+internal sealed class SpeechJobPublisher(ISpeechDispatchRepository jobs, ISpeechQueue queue) : ISpeechJobPublisher
 {
     public async Task PublishAsync(SpeechJob job, CancellationToken ct)
     {

@@ -15,7 +15,7 @@ public interface IRecordingQueries
 }
 
 internal sealed class RecordingQueries(
-    ISpeechJobRepository jobs, IFileStorage files, ICurrentApiKey apiKeys) : IRecordingQueries
+    IRecordingRepository jobs, IFileStorage files, ICurrentApiKey apiKeys) : IRecordingQueries
 {
     private const int MaxPageSize = 50;
 

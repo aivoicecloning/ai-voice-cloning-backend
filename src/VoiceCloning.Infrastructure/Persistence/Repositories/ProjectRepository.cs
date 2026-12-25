@@ -4,7 +4,8 @@ using VoiceCloning.Domain.Speech;
 
 namespace VoiceCloning.Infrastructure.Persistence.Repositories;
 
-internal sealed class ProjectRepository(AppDbContext db) : IProjectRepository
+internal sealed class ProjectRepository(AppDbContext db)
+    : IProjectRepository, IProjectTextRepository
 {
     public Task<Project?> FindAsync(Guid id, Guid userId, CancellationToken ct) =>
         db.Projects.FirstOrDefaultAsync(p => p.Id == id && p.UserId == userId, ct);

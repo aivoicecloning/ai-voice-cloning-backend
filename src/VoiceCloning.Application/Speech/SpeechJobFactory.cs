@@ -12,7 +12,8 @@ internal interface ISpeechJobFactory
 }
 
 internal sealed class SpeechJobFactory(
-    ISpeechJobRepository jobs, IProjectRepository projects, IVoiceReader voices, ILanguageCatalog languages,
+    ISpeechJobRepository jobs, IProjectRepository projects, IProjectTextRepository texts, IVoiceReader voices,
+    ILanguageCatalog languages,
     ISpeechTextValidator validator, ICurrentApiKey apiKeys, TimeProvider clock) : ISpeechJobFactory
 {
     public async Task<SpeechJob> PrepareAsync(Guid userId, CreateSpeechCommand command, CancellationToken ct)
@@ -42,12 +43,12 @@ internal sealed class SpeechJobFactory(
     private async Task<ProjectText> TakeTextAsync(Guid projectId, Guid? textId, string words, CancellationToken ct)
     {
         var text = textId is { } id
-            ? await projects.FindTextAsync(projectId, id, ct) ?? throw AppException.NotFound("Text")
-            : await projects.FindTextAsync(projectId, words, ct);
+            ? await texts.FindTextAsync(projectId, id, ct) ?? throw AppException.NotFound("Text")
+            : await texts.FindTextAsync(projectId, words, ct);
         if (text is null)
         {
             text = ProjectText.Create(projectId, words, clock.GetUtcNow());
-            projects.AddText(text);
+            texts.AddText(text);
         }
 
         text.Change(words);

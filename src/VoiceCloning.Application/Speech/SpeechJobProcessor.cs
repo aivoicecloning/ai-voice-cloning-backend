@@ -15,7 +15,7 @@ public interface ISpeechJobProcessor
 
 /// <summary>Runs one queued job. Duplicate deliveries are harmless: only one worker can start a job.</summary>
 internal sealed class SpeechJobProcessor(
-    ISpeechJobRepository jobs, IVoiceReader voices, ISpeechGateway gateway, ISpeechFailureHandler failures, IFileStorage files,
+    IRecordingRepository jobs, IVoiceReader voices, ISpeechGateway gateway, ISpeechFailureHandler failures, IFileStorage files,
     ITrainingFiles trainingFiles, IWebhookEventWriter webhooks,
     IUnitOfWork unitOfWork, TimeProvider clock, ILogger<SpeechJobProcessor> logger) : ISpeechJobProcessor
 {

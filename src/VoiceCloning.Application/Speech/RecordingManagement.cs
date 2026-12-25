@@ -22,7 +22,7 @@ public interface IRecordingCleanup
 }
 
 internal sealed class RecordingManagement(
-    ISpeechJobRepository jobs, IRecordingQueries recordings, IFileStorage files, IUnitOfWork unitOfWork, TimeProvider clock) : IRecordingManagement, IProjectRecordings, IRecordingCleanup
+    IRecordingMaintenanceRepository jobs, IRecordingQueries recordings, IFileStorage files, IUnitOfWork unitOfWork, TimeProvider clock) : IRecordingManagement, IProjectRecordings, IRecordingCleanup
 {
     /// <summary>Has room for the title of a text with the language and the number after it.</summary>
     private const int MaxNameLength = 100;

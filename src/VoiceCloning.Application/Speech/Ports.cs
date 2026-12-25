@@ -3,7 +3,7 @@ using VoiceCloning.Domain.Speech;
 
 namespace VoiceCloning.Application.Speech;
 
-public interface ISpeechJobRepository
+public interface IRecordingRepository
 {
     /// <summary>Together with its text.</summary>
     Task<SpeechJob?> FindAsync(Guid id, CancellationToken ct);
@@ -14,17 +14,29 @@ public interface ISpeechJobRepository
 
     /// <summary>Together with their texts. Those of other people are left out.</summary>
     Task<IReadOnlyList<SpeechJob>> ListAsync(Guid userId, IReadOnlyCollection<Guid> ids, CancellationToken ct);
+    /// <summary>The recordings of a project without their words, oldest first.</summary>
+    Task<IReadOnlyList<SpeechJobSummary>> ListSummariesAsync(Guid projectId, CancellationToken ct);
+}
+
+public interface IRecordingMaintenanceRepository
+{
     Task<IReadOnlyList<SpeechJob>> ListAllAsync(Guid userId, CancellationToken ct);
     Task<IReadOnlyList<SpeechJob>> ListByProjectAsync(Guid projectId, CancellationToken ct);
     Task<IReadOnlyList<SpeechJob>> ListByTextsAsync(IReadOnlyCollection<Guid> textIds, CancellationToken ct);
+    void Remove(SpeechJob job);
+}
 
-    /// <summary>The recordings of a project without their words, oldest first.</summary>
-    Task<IReadOnlyList<SpeechJobSummary>> ListSummariesAsync(Guid projectId, CancellationToken ct);
-
+public interface ISpeechJobRepository
+{
     /// <summary>The number for a new recording of the text in the language.</summary>
     Task<int> GetNextNumberAsync(Guid textId, string language, CancellationToken ct);
     Task<int> CountActiveAsync(Guid userId, CancellationToken ct);
 
+    void Add(SpeechJob job);
+}
+
+public interface ISpeechDispatchRepository
+{
     /// <summary>Jobs left in the given state since before the moment, oldest first.</summary>
     Task<IReadOnlyList<SpeechJob>> ListStaleAsync(
         SpeechJobStatus status, DateTimeOffset updatedBefore, int limit, CancellationToken ct);
@@ -40,9 +52,6 @@ public interface ISpeechJobRepository
     Task<bool> TryMarkPublishedAsync(SpeechJob job, DateTimeOffset now, CancellationToken ct);
 
     Task MarkUnpublishedAsync(Guid id, CancellationToken ct);
-
-    void Add(SpeechJob job);
-    void Remove(SpeechJob job);
 }
 
 /// <summary>Enough to show a recording in a list.</summary>
@@ -63,7 +72,10 @@ public interface IProjectRepository
     void Add(Project project);
     void Remove(Project project);
     Task DeleteAllAsync(Guid userId, CancellationToken ct);
+}
 
+public interface IProjectTextRepository
+{
     /// <summary>In the order they were added.</summary>
     Task<IReadOnlyList<ProjectText>> ListTextsAsync(Guid projectId, CancellationToken ct);
     Task<ProjectText?> FindTextAsync(Guid projectId, Guid textId, CancellationToken ct);

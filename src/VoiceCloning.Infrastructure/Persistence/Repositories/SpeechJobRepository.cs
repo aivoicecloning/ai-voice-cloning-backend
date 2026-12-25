@@ -5,7 +5,8 @@ using VoiceCloning.Domain.Speech;
 
 namespace VoiceCloning.Infrastructure.Persistence.Repositories;
 
-internal sealed class SpeechJobRepository(AppDbContext db) : ISpeechJobRepository
+internal sealed class SpeechJobRepository(AppDbContext db)
+    : ISpeechJobRepository, IRecordingRepository, IRecordingMaintenanceRepository, ISpeechDispatchRepository
 {
     public Task<SpeechJob?> FindAsync(Guid id, CancellationToken ct) =>
         db.SpeechJobs.Include(j => j.Source).FirstOrDefaultAsync(j => j.Id == id, ct);

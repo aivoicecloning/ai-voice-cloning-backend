@@ -12,7 +12,7 @@ public interface ISpeechJobRecovery : IBackgroundPass;
 /// was lost or delayed for a retry, and rescues jobs whose worker crashed.
 /// </summary>
 internal sealed class SpeechJobRecovery(
-    ISpeechJobRepository jobs, ISpeechFailureHandler failures, ISpeechJobPublisher publisher, ISpeechQueue queue,
+    ISpeechDispatchRepository jobs, ISpeechFailureHandler failures, ISpeechJobPublisher publisher, ISpeechQueue queue,
     IOptions<SpeechOptions> options, TimeProvider clock, ILogger<SpeechJobRecovery> logger) : ISpeechJobRecovery
 {
     private const int BatchSize = 100;

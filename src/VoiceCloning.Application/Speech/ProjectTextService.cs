@@ -21,7 +21,7 @@ public interface IProjectTextService
 }
 
 internal sealed class ProjectTextService(
-    IProjectRepository projects, IProjectLookup lookup, ISpeechJobRepository jobs, IProjectRecordings recordings,
+    IProjectTextRepository projects, IProjectLookup lookup, IRecordingRepository jobs, IProjectRecordings recordings,
     ISpeechTextValidator validator, IUnitOfWork unitOfWork, TimeProvider clock) : IProjectTextService
 {
     /// <summary>What stands between merged texts: the voice makes a pause there.</summary>
