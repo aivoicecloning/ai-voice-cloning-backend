@@ -7,13 +7,18 @@ using VoiceCloning.Domain.Voices;
 
 namespace VoiceCloning.Application.Voices;
 
+public interface IVoiceTrainingPass
+{
+    Task RunAsync(CancellationToken ct);
+}
+
 /// <summary>
 /// Moves every unfinished training one step on: orders it, looks how it is going, takes the result. All state is in the
 /// database, so a restart of the worker loses nothing and the rented GPU works on meanwhile.
 /// </summary>
-public sealed class VoiceTrainingPass(
-    IVoiceTrainingRepository trainings, IVoiceRepository voices, ITrainingFiles files, IVoiceGateway gateway,
-    IWebhookEventWriter webhooks, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<VoiceTrainingPass> logger)
+internal sealed class VoiceTrainingPass(
+    IVoiceTrainingRepository trainings, IVoiceRepository voices, ITrainingFiles files, ITrainingGateway gateway,
+    IWebhookEventWriter webhooks, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<VoiceTrainingPass> logger) : IVoiceTrainingPass
 {
     private const string FailedCode = "training_failed";
 

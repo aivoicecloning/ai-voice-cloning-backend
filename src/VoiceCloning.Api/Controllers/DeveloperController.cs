@@ -26,8 +26,8 @@ public sealed record RecordingInfo(Guid Id, SpeechJobStatus Status, string Langu
 [EnableRateLimiting(Policies.Read)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class DeveloperController(
-    ICurrentUser currentUser, LanguageCatalog languages, VoiceService voices, SpeechService speech,
-    ProjectService projects, IWalletReader wallet, VoiceTrainingService trainings, ICurrentApiKey apiKeys) : ControllerBase
+    ICurrentUser currentUser, ILanguageCatalog languages, IVoiceReader voices, IVoiceManagement management, SpeechService speech,
+    ProjectService projects, IWalletReader wallet, IVoiceTrainingService trainings, ICurrentApiKey apiKeys) : ControllerBase
 {
     private Guid Owner => currentUser.Id!.Value;
 
@@ -66,12 +66,12 @@ public sealed class DeveloperController(
 
     [HttpPost("voices")]
     [Authorize(Policy = Policies.Create)]
-    [RequestSizeLimit(20 * 1024 * 1024)]
+    [RequestSizeLimit(UploadLimits.VoiceSample)]
     [EnableRateLimiting(Policies.Expensive)]
     public async Task<VoiceResponse> CreateVoice([FromForm] CreateVoiceRequest request, CancellationToken ct)
     {
         await using var recording = request.Recording.OpenReadStream();
-        return VoiceResponse.From(await voices.CreateAsync(new CreateVoiceCommand(
+        return VoiceResponse.From(await management.CreateAsync(new CreateVoiceCommand(
             Owner, request.Name, request.Language, recording, request.Transcript, request.ConsentConfirmed), ct));
     }
 
@@ -90,8 +90,8 @@ public sealed class DeveloperController(
 
     [HttpPost("voices/{id:guid}/training")]
     [Authorize(Policy = Policies.Create)]
-    [RequestSizeLimit(VoiceTrainingService.MaxUploadBytes)]
-    [RequestFormLimits(MultipartBodyLengthLimit = VoiceTrainingService.MaxUploadBytes)]
+    [RequestSizeLimit(UploadLimits.Training)]
+    [RequestFormLimits(MultipartBodyLengthLimit = UploadLimits.Training)]
     [EnableRateLimiting(Policies.Expensive)]
     public async Task<AcceptedAtActionResult> StartTraining(Guid id, [FromForm] TrainVoiceRequest request, CancellationToken ct)
     {

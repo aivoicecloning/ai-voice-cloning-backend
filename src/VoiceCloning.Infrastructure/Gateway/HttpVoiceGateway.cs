@@ -6,8 +6,10 @@ using VoiceCloning.Application.Gateway;
 namespace VoiceCloning.Infrastructure.Gateway;
 
 /// <summary>Client of the HTTP contract described in docs/voice-gateway-contract.md.</summary>
-internal sealed class HttpVoiceGateway(IHttpClientFactory clients) : IVoiceGateway
+internal sealed class HttpVoiceGateway(IHttpClientFactory clients) : IGatewayCapabilities, ISpeechGateway, ITrainingGateway
 {
+    public bool IsEnabled => true;
+
     public const string ClientName = "voice-gateway";
     private const string FallbackHeader = "X-Used-Fallback";
     private const string DefaultErrorCode = "generation_failed";

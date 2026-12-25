@@ -1,15 +1,20 @@
 namespace VoiceCloning.Application.Gateway;
 
-/// <summary>
-/// The only door to speech synthesis and translation. Which engine or vendor does the work is not known here.
-/// </summary>
-public interface IVoiceGateway
+public interface IGatewayCapabilities
 {
     Task<GatewayCapabilities> GetCapabilitiesAsync(CancellationToken ct);
+}
+
+public interface ISpeechGateway
+{
     /// <summary>Returns a text that is already in the target language unchanged.</summary>
     Task<string> TranslateAsync(string text, string targetLanguage, CancellationToken ct);
     Task<SynthesizedSpeech> SynthesizeAsync(SynthesisRequest request, CancellationToken ct);
+}
 
+public interface ITrainingGateway
+{
+    bool IsEnabled { get; }
     /// <summary>Returns the identifier of the training at the gateway.</summary>
     Task<string> StartTrainingAsync(TrainingRequest request, CancellationToken ct);
     Task<TrainingStatus> GetTrainingStatusAsync(string id, CancellationToken ct);

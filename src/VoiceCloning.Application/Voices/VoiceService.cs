@@ -10,15 +10,23 @@ namespace VoiceCloning.Application.Voices;
 public sealed record CreateVoiceCommand(
     Guid UserId, string Name, string Language, Stream Recording, string? Transcript, bool ConsentConfirmed);
 
-public sealed class VoiceService(
-    IVoiceRepository voices, IFileStorage files, IAudioNormalizer normalizer, LanguageCatalog languages,
-    IPlanService plans, VoiceTrainingService trainings, IUnitOfWork unitOfWork, IOptions<VoiceOptions> options, TimeProvider clock, ILogger<VoiceService> logger)
+public interface IVoiceManagement
+{
+    Task<Voice> CreateAsync(CreateVoiceCommand command, CancellationToken ct);
+    Task DeleteAsync(Guid voiceId, Guid userId, CancellationToken ct);
+}
+
+public interface IVoiceCleanup
+{
+    Task DeleteAllAsync(Guid userId, CancellationToken ct);
+}
+
+internal sealed class VoiceService(
+    IVoiceRepository voices, IFileStorage files, IAudioNormalizer normalizer, ILanguageCatalog languages,
+    IPlanService plans, ITrainingCleanup trainings, IUnitOfWork unitOfWork, IOptions<VoiceOptions> options, TimeProvider clock, ILogger<VoiceService> logger) : IVoiceManagement, IVoiceCleanup
 {
     private const int MaxNameLength = 60;
     private const int MaxTranscriptLength = 1000;
-
-    public Task<IReadOnlyList<Voice>> ListAsync(Guid? userId, string? language, CancellationToken ct) =>
-        voices.ListAvailableAsync(userId, language, ct);
 
     public async Task<Voice> CreateAsync(CreateVoiceCommand command, CancellationToken ct)
     {
@@ -46,16 +54,6 @@ public sealed class VoiceService(
         return voice;
     }
 
-    public async Task<Voice> GetAvailableAsync(Guid voiceId, Guid? userId, CancellationToken ct)
-    {
-        var voice = await voices.FindAsync(voiceId, ct);
-        return voice is not null && (voice.IsPreset || (userId is { } id && voice.IsAvailableTo(id)))
-            ? voice
-            : throw AppException.NotFound("Voice");
-    }
-
-    public Task<Stream> OpenSampleAsync(Voice voice, CancellationToken ct) => files.OpenReadAsync(voice.SampleKey, ct);
-
     public async Task DeleteAsync(Guid voiceId, Guid userId, CancellationToken ct)
     {
         var voice = await voices.FindAsync(voiceId, ct);
@@ -65,16 +63,6 @@ public sealed class VoiceService(
         }
 
         await DeleteAsync(voice, ct);
-    }
-
-    public async Task TransferAllAsync(Guid fromUserId, Guid toUserId, CancellationToken ct)
-    {
-        foreach (var voice in await voices.ListOwnedAsync(fromUserId, ct))
-        {
-            voice.TransferTo(toUserId);
-        }
-
-        await unitOfWork.SaveChangesAsync(ct);
     }
 
     public async Task DeleteAllAsync(Guid userId, CancellationToken ct)

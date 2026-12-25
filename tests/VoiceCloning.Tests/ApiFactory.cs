@@ -49,7 +49,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Admin:Emails:0", "admin@example.com");
         builder.UseSetting("RateLimits:ExpensivePerMinute", "10000");
         builder.ConfigureTestServices(services => services
-            .AddSingleton<IVoiceGateway>(Gateway)
+            .AddSingleton<IGatewayCapabilities>(Gateway)
+            .AddSingleton<ISpeechGateway>(Gateway)
+            .AddSingleton<ITrainingGateway>(Gateway)
             .AddSingleton<IWebhookSender>(Webhooks)
             .AddSingleton<IGoogleTokenVerifier, FakeGoogleTokenVerifier>()
             .AddSingleton<ITelegramTokenVerifier, FakeTelegramTokenVerifier>()
@@ -57,8 +59,10 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     }
 }
 
-internal sealed class FakeVoiceGateway : IVoiceGateway
+internal sealed class FakeVoiceGateway : IGatewayCapabilities, ISpeechGateway, ITrainingGateway
 {
+    public bool IsEnabled => true;
+
     public const string FailingText = "this text fails";
     public const string SlowText = "this text takes long";
 

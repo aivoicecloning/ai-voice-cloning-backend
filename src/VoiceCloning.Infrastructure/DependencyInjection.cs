@@ -115,7 +115,10 @@ public static class DependencyInjection
         var options = configuration.GetSection(VoiceGatewayOptions.Section).Get<VoiceGatewayOptions>() ?? new();
         if (options.BaseUrl is null)
         {
-            return services.AddSingleton<IVoiceGateway, StubVoiceGateway>();
+            return services.AddSingleton<StubVoiceGateway>()
+                .AddSingleton<IGatewayCapabilities>(sp => sp.GetRequiredService<StubVoiceGateway>())
+                .AddSingleton<ISpeechGateway>(sp => sp.GetRequiredService<StubVoiceGateway>())
+                .AddSingleton<ITrainingGateway, DisabledTrainingGateway>();
         }
 
         services.AddHttpClient(HttpVoiceGateway.ClientName, client =>
@@ -124,6 +127,9 @@ public static class DependencyInjection
             client.Timeout = options.Timeout;
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", options.ApiKey);
         });
-        return services.AddSingleton<IVoiceGateway, HttpVoiceGateway>();
+        return services.AddSingleton<HttpVoiceGateway>()
+            .AddSingleton<IGatewayCapabilities>(sp => sp.GetRequiredService<HttpVoiceGateway>())
+            .AddSingleton<ISpeechGateway>(sp => sp.GetRequiredService<HttpVoiceGateway>())
+            .AddSingleton<ITrainingGateway>(sp => sp.GetRequiredService<HttpVoiceGateway>());
     }
 }

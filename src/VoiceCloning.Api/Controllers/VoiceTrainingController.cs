@@ -11,7 +11,7 @@ namespace VoiceCloning.Api.Controllers;
 [ApiController]
 [Route("api/voices/{id:guid}/training")]
 public sealed class VoiceTrainingController(
-    VoiceTrainingService trainings, ICurrentUser currentUser, IOptions<AdminOptions> admins) : ControllerBase
+    IVoiceTrainingService trainings, ICurrentUser currentUser, IOptions<AdminOptions> admins) : ControllerBase
 {
     [HttpGet]
     public async Task<VoiceTrainingStateResponse> Get(Guid id, CancellationToken ct)
@@ -23,8 +23,8 @@ public sealed class VoiceTrainingController(
     }
 
     [HttpPost]
-    [RequestSizeLimit(VoiceTrainingService.MaxUploadBytes)]
-    [RequestFormLimits(MultipartBodyLengthLimit = VoiceTrainingService.MaxUploadBytes)]
+    [RequestSizeLimit(UploadLimits.Training)]
+    [RequestFormLimits(MultipartBodyLengthLimit = UploadLimits.Training)]
     [EnableRateLimiting(Policies.Expensive)]
     public async Task<AcceptedAtActionResult> Start(Guid id, [FromForm] TrainVoiceRequest request, CancellationToken ct)
     {

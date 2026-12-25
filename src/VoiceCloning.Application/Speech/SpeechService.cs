@@ -18,7 +18,7 @@ public sealed record CreateSpeechCommand(
     Guid VoiceId, string Text, string? Language, bool AllowExternal, Guid? ProjectId, Guid? TextId = null);
 
 public sealed class SpeechService(
-    ISpeechJobRepository jobs, IProjectRepository projects, VoiceService voices, ISpeechBilling wallet, IPlanService plans, LanguageCatalog languages,
+    ISpeechJobRepository jobs, IProjectRepository projects, IVoiceReader voices, ISpeechBilling wallet, IPlanService plans, ILanguageCatalog languages,
     SpeechJobPublisher publisher, IFileStorage files, IUnitOfWork unitOfWork, IOptions<SpeechOptions> options, TimeProvider clock,
     ICurrentApiKey apiKeys, ILogger<SpeechService> logger)
 {

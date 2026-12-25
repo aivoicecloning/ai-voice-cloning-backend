@@ -4,7 +4,7 @@ using VoiceCloning.Application.Gateway;
 namespace VoiceCloning.Infrastructure.Gateway;
 
 /// <summary>Answers with a quiet tone instead of speech. Used for development without a voice gateway.</summary>
-internal sealed class StubVoiceGateway : IVoiceGateway
+internal sealed class StubVoiceGateway : IGatewayCapabilities, ISpeechGateway
 {
     private const int SampleRate = 16_000;
     private const double SecondsPerCharacter = 0.06;
@@ -27,15 +27,6 @@ internal sealed class StubVoiceGateway : IVoiceGateway
         var seconds = Math.Clamp(request.Text.Length * SecondsPerCharacter, 1, MaxSeconds);
         return Task.FromResult(new SynthesizedSpeech(CreateTone(seconds), "audio/wav", UsedFallback: false));
     }
-
-    public Task<string> StartTrainingAsync(TrainingRequest request, CancellationToken ct) => throw NoTraining();
-
-    public Task<TrainingStatus> GetTrainingStatusAsync(string id, CancellationToken ct) => throw NoTraining();
-
-    public Task CancelTrainingAsync(string id, CancellationToken ct) => throw NoTraining();
-
-    private static VoiceGatewayException NoTraining() =>
-        new("training_unavailable", isTransient: true, "The stub cannot train voices.");
 
     private static byte[] CreateTone(double seconds)
     {

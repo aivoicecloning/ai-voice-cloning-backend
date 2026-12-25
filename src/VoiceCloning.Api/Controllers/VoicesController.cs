@@ -9,11 +9,9 @@ namespace VoiceCloning.Api.Controllers;
 
 [ApiController]
 [Route("api")]
-public sealed class VoicesController(VoiceService voices, LanguageCatalog languages, ICurrentUser currentUser)
+public sealed class VoicesController(IVoiceReader voices, IVoiceManagement management, ILanguageCatalog languages, ICurrentUser currentUser)
     : ControllerBase
 {
-    private const long MaxUploadBytes = 20 * 1024 * 1024;
-
     [HttpGet("languages")]
     [ResponseCache(Duration = 600)]
     public async Task<IReadOnlyList<string>> Languages(CancellationToken ct) => (await languages.GetAsync(ct)).Languages;
@@ -28,13 +26,13 @@ public sealed class VoicesController(VoiceService voices, LanguageCatalog langua
         (await voices.ListAsync(currentUser.Id, language, ct)).Select(VoiceResponse.From);
 
     [HttpPost("voices")]
-    [RequestSizeLimit(MaxUploadBytes)]
+    [RequestSizeLimit(UploadLimits.VoiceSample)]
     [EnableRateLimiting(Policies.Expensive)]
     public async Task<VoiceResponse> Create([FromForm] CreateVoiceRequest request, CancellationToken ct)
     {
         var user = await currentUser.GetAsync(ct);
         await using var recording = request.Recording.OpenReadStream();
-        var voice = await voices.CreateAsync(
+        var voice = await management.CreateAsync(
             new CreateVoiceCommand(
                 user.Id, request.Name, request.Language, recording, request.Transcript, request.ConsentConfirmed), ct);
         return VoiceResponse.From(voice);
@@ -54,7 +52,7 @@ public sealed class VoicesController(VoiceService voices, LanguageCatalog langua
     public async Task<NoContentResult> Delete(Guid id, CancellationToken ct)
     {
         var user = await currentUser.GetAsync(ct);
-        await voices.DeleteAsync(id, user.Id, ct);
+        await management.DeleteAsync(id, user.Id, ct);
         return NoContent();
     }
 }

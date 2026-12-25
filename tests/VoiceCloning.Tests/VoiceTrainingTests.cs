@@ -214,7 +214,7 @@ public sealed class VoiceTrainingTests(ApiFactory factory) : IClassFixture<ApiFa
     private async Task RunPassAsync()
     {
         await using var scope = _host.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<VoiceTrainingPass>().RunAsync(default);
+        await scope.ServiceProvider.GetRequiredService<IVoiceTrainingPass>().RunAsync(default);
     }
 
     [Fact]

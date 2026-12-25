@@ -12,7 +12,7 @@ namespace VoiceCloning.Application.Speech;
 
 /// <summary>Runs one queued job. Duplicate deliveries are harmless: only one worker can start a job.</summary>
 public sealed class SpeechJobProcessor(
-    ISpeechJobRepository jobs, VoiceService voices, IVoiceGateway gateway, ISpeechBilling wallet, IFileStorage files,
+    ISpeechJobRepository jobs, IVoiceReader voices, ISpeechGateway gateway, ISpeechBilling wallet, IFileStorage files,
     ITrainingFiles trainingFiles, IWebhookEventWriter webhooks,
     IUnitOfWork unitOfWork, IOptions<SpeechOptions> options, TimeProvider clock, ILogger<SpeechJobProcessor> logger)
 {

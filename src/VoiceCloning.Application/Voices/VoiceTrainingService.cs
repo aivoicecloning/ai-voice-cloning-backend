@@ -10,15 +10,25 @@ namespace VoiceCloning.Application.Voices;
 /// <param name="IsAllowed">The person may start a training now.</param>
 public sealed record VoiceTrainingState(bool IsAllowed, VoiceTraining? Latest);
 
-/// <summary>What a person does with the training of a voice. The work itself goes on in <see cref="VoiceTrainingPass"/>.</summary>
-public sealed class VoiceTrainingService(
-    IVoiceRepository voices, IVoiceTrainingRepository trainings, ITrainingFiles files, IVoiceGateway gateway,
-    IPlanService plans, IUnitOfWork unitOfWork, TimeProvider clock, ICurrentApiKey apiKeys, IWebhookEventWriter webhooks,
-    ILogger<VoiceTrainingService> logger)
+public interface IVoiceTrainingService
 {
-    /// <summary>Cloudflare lets through 100 MB. That is 30 minutes of MP3 with a lot to spare.</summary>
-    public const long MaxUploadBytes = 95 * 1024 * 1024;
+    Task<VoiceTrainingState> GetAsync(Guid voiceId, Guid userId, bool isUnlimited, CancellationToken ct);
+    Task<VoiceTraining> StartAsync(
+        Guid voiceId, Guid userId, Stream recording, bool consentConfirmed, bool isUnlimited, CancellationToken ct);
+    Task CancelAsync(Guid voiceId, Guid userId, CancellationToken ct);
+}
 
+public interface ITrainingCleanup
+{
+    Task DeleteAllAsync(Voice voice, CancellationToken ct);
+}
+
+/// <summary>What a person does with the training of a voice. The work itself goes on in <see cref="VoiceTrainingPass"/>.</summary>
+internal sealed class VoiceTrainingService(
+    IVoiceRepository voices, IVoiceTrainingRepository trainings, ITrainingFiles files, ITrainingGateway gateway,
+    IPlanService plans, IUnitOfWork unitOfWork, TimeProvider clock, ICurrentApiKey apiKeys, IWebhookEventWriter webhooks,
+    ILogger<VoiceTrainingService> logger) : IVoiceTrainingService, ITrainingCleanup
+{
     private static readonly TimeSpan Period = TimeSpan.FromDays(30);
 
     /// <param name="isUnlimited">For those who look after the service.</param>
@@ -26,13 +36,15 @@ public sealed class VoiceTrainingService(
     {
         await FindVoiceAsync(voiceId, userId, ct);
         return new VoiceTrainingState(
-            files.IsEnabled && await CountLeftAsync(userId, isUnlimited, ct) > 0, await trainings.FindLatestAsync(voiceId, ct));
+            files.IsEnabled && gateway.IsEnabled && (isUnlimited || await HasQuotaAsync(
+                userId, (await plans.GetLimitsAsync(userId, ct)).Trainings, ct)),
+            await trainings.FindLatestAsync(voiceId, ct));
     }
 
     public async Task<VoiceTraining> StartAsync(
         Guid voiceId, Guid userId, Stream recording, bool consentConfirmed, bool isUnlimited, CancellationToken ct)
     {
-        if (!files.IsEnabled)
+        if (!files.IsEnabled || !gateway.IsEnabled)
         {
             throw new AppException(ErrorKind.Unavailable, "training_unavailable", "Voices cannot be trained now.");
         }
@@ -49,7 +61,7 @@ public sealed class VoiceTrainingService(
         }
 
         var limit = isUnlimited ? int.MaxValue : (await plans.GetLimitsAsync(userId, ct)).Trainings;
-        if (await CountLeftAsync(userId, isUnlimited, ct) <= 0)
+        if (!isUnlimited && !await HasQuotaAsync(userId, limit, ct))
         {
             throw new AppException(
                 ErrorKind.PaymentRequired, "training_limit_reached", "No trainings are left in this plan.");
@@ -136,10 +148,8 @@ public sealed class VoiceTrainingService(
         }
     }
 
-    private async Task<int> CountLeftAsync(Guid userId, bool isUnlimited, CancellationToken ct) => isUnlimited
-        ? int.MaxValue
-        : (await plans.GetLimitsAsync(userId, ct)).Trainings
-            - await trainings.CountAsync(userId, clock.GetUtcNow() - Period, ct);
+    private async Task<bool> HasQuotaAsync(Guid userId, int limit, CancellationToken ct) =>
+        await trainings.CountAsync(userId, clock.GetUtcNow() - Period, ct) < limit;
 
     private async Task<Voice> FindVoiceAsync(Guid voiceId, Guid userId, CancellationToken ct)
     {
