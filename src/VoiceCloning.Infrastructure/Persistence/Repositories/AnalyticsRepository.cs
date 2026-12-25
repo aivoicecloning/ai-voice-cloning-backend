@@ -103,7 +103,41 @@ internal sealed class AnalyticsRepository(AppDbContext db) : IAnalyticsRepositor
                 .OrderByDescending(count => count.Count)
                 .ThenBy(count => count.Name)],
             row.FirstSeen, row.LastSeen)).ToList();
-        return new AnalyticsUsersSummary(result, total, countries, tools);
+        return new AnalyticsUsersSummary(await WithAccountEmailsAsync(result, all, ct), total, countries, tools);
+    }
+
+    /// <summary>
+    /// Rows whose events were sent before the browser connected to an account borrow the email of the account the
+    /// same browser signed into; the copy carried by the events themselves always wins.
+    /// </summary>
+    private async Task<List<AnalyticsUserRow>> WithAccountEmailsAsync(
+        List<AnalyticsUserRow> rows, IQueryable<AnalyticsEvent> events, CancellationToken ct)
+    {
+        var missing = rows.Where(row => row.Email is null).Select(row => row.ActorId).Distinct().ToArray();
+        if (missing.Length == 0) return rows;
+
+        var links = await events
+            .Where(e => e.UserId != null && missing.Contains(e.VisitorId))
+            .Select(e => new { e.VisitorId, UserId = e.UserId!.Value, e.CreatedAt })
+            .ToListAsync(ct);
+        var userIdByVisitor = links
+            .GroupBy(link => link.VisitorId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(link => link.CreatedAt).First().UserId);
+        var userIds = missing.Select(actor => userIdByVisitor.GetValueOrDefault(actor, actor)).Distinct().ToArray();
+        var emails = await db.Users
+            .Where(user => userIds.Contains(user.Id) && user.Email != null)
+            .Select(user => new { user.Id, user.Email })
+            .ToDictionaryAsync(user => user.Id, user => user.Email!, ct);
+
+        return
+        [
+            .. rows.Select(row =>
+            {
+                if (row.Email is not null) return row;
+                var userId = userIdByVisitor.GetValueOrDefault(row.ActorId, row.ActorId);
+                return emails.TryGetValue(userId, out var email) ? row with { Email = email } : row;
+            }),
+        ];
     }
 
     public async Task DeleteAllForUserAsync(Guid userId, CancellationToken ct) =>

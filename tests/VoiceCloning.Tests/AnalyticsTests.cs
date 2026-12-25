@@ -52,6 +52,27 @@ public sealed class AnalyticsTests(ApiFactory factory) : IClassFixture<ApiFactor
     }
 
     [Fact]
+    public async Task Visitor_rows_inherit_the_email_of_the_account_the_browser_signed_into()
+    {
+        var client = new ApiClient(factory);
+        var visitor = Guid.NewGuid();
+        await TrackAsync(client, "page_view", visitor, "198.18.0.42", "nl");
+        await TrackAsync(client, "speech_created", visitor, "198.18.0.42", "nl");
+
+        await client.SignInAsync("admin");
+        await TrackAsync(client, "page_view", visitor, "198.18.0.42", "nl");
+
+        var data = await ReadAnalyticsAsync(client, "api/analytics/users?days=30&ip=198.18.0.42");
+
+        var rows = data["rows"]!.AsArray();
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, row => Assert.Equal("admin@example.com", row!["email"]!.GetValue<string>()));
+        var visitorRow = rows.Single(row => row!["events"]!.GetValue<int>() == 1)!;
+        var tool = Assert.Single(visitorRow["tools"]!.AsArray())!;
+        Assert.Equal("speech_created", tool["name"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Custom_period_decides_which_events_are_counted()
     {
         var client = new ApiClient(factory);
