@@ -19,6 +19,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     : DbContext(options), IUnitOfWork, IDataProtectionKeyContext
 {
     public DbSet<User> Users => Set<User>();
+    public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<Voice> Voices => Set<Voice>();
     public DbSet<SpeechJob> SpeechJobs => Set<SpeechJob>();
     public DbSet<Project> Projects => Set<Project>();

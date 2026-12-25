@@ -7,7 +7,7 @@ using VoiceCloning.Domain.Identity;
 
 namespace VoiceCloning.Api.Infrastructure;
 
-/// <summary>The person behind the request, taken from the session cookie.</summary>
+/// <summary>The cookie owner, or the key owner on routes that explicitly require API keys.</summary>
 public sealed class CurrentUser(IHttpContextAccessor accessor, AccountService accounts)
 {
     private HttpContext Context => accessor.HttpContext ?? throw new InvalidOperationException("No HTTP request.");

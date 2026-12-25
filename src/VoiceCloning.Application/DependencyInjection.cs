@@ -16,6 +16,7 @@ public static class DependencyInjection
             .AddSingleton(TimeProvider.System)
             .AddSingleton<LanguageCatalog>()
             .AddScoped<AccountService>()
+            .AddScoped<ApiKeyService>()
             .AddScoped<UserDataEraser>()
             .AddScoped<GuestRetention>()
             .AddScoped<SupportNotifier>()

@@ -11,6 +11,7 @@ voice clone generator on .NET, PostgreSQL and RabbitMQ.
 
 ## Features
 
+- [REST API and MCP](docs/api.md) with revocable personal keys for scripts and assistants
 - Voice samples from a recording or a file, checked and converted with ffmpeg
 - Text to speech in a cloned voice, with translation before synthesis
 - 62 ready voices in 30 languages
@@ -25,8 +26,9 @@ voice clone generator on .NET, PostgreSQL and RabbitMQ.
 docker compose up --build
 ```
 
-The API listens on <http://localhost:5080>, its description is at `/openapi/v1.json`. No keys are needed: a stub answers
-with a tone instead of speech. To get real speech, connect a service that follows the
+The API listens on <http://localhost:5080>, its description is at `/openapi/v1.json`. The development engine needs no
+provider credentials and answers with a tone. The developer routes at `/api/v1` require a personal key.
+To get real speech, connect a service that follows the
 [voice gateway contract](docs/voice-gateway-contract.md).
 
 ## Structure
@@ -100,6 +102,7 @@ Set through environment variables, `__` separates the levels.
 | `Billing__TestPaymentsEnabled` | Orders are confirmed without money. Never enable in production |
 | `RabbitMq__OwnConcurrency`, `RabbitMq__ExternalConcurrency` | Jobs one worker runs at the same time, without and with external services allowed |
 | `ConnectionStrings__Redis` | Request limits common for all copies of the API; counted in memory when empty |
+| `RateLimits__ApiPerMinute` | Read and key verification requests per IP, 240 by default. Uploads, new keys and speech orders share the existing expensive request limit |
 | `PaymentGateway__BaseUrl`, `__ApiKey`, `__SigningSecret` | The service that takes payments, see [docs/payments.md](docs/payments.md). Without it nothing can be bought |
 | `Storage__Root` | Folder shared by the API and the worker |
 | `Storage__S3__Bucket`, `ServiceUrl`, `Region`, `AccessKey`, `SecretKey` | A bucket instead of the folder |

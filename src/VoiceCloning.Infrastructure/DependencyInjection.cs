@@ -59,6 +59,7 @@ public static class DependencyInjection
             .AddDbContext<AppDbContext>(db => db.UseNpgsql(configuration.GetConnectionString("Database")))
             .AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<AppDbContext>())
             .AddScoped<IUserRepository, UserRepository>()
+            .AddScoped<IApiKeyRepository, ApiKeyRepository>()
             .AddScoped<IVoiceRepository, VoiceRepository>()
             .AddScoped<ISpeechJobRepository, SpeechJobRepository>()
             .AddScoped<IProjectRepository, ProjectRepository>()

@@ -226,6 +226,46 @@ namespace VoiceCloning.Infrastructure.Persistence.Migrations
                     b.ToTable("wallets", "billing");
                 });
 
+            modelBuilder.Entity("VoiceCloning.Domain.Identity.ApiKey", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("CanCreate")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Digest")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Prefix")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Digest")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("api_keys", "identity");
+                });
+
             modelBuilder.Entity("VoiceCloning.Domain.Identity.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -517,6 +557,15 @@ namespace VoiceCloning.Infrastructure.Persistence.Migrations
                     b.HasIndex("OwnerId");
 
                     b.ToTable("voices", "voices");
+                });
+
+            modelBuilder.Entity("VoiceCloning.Domain.Identity.ApiKey", b =>
+                {
+                    b.HasOne("VoiceCloning.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("VoiceCloning.Domain.Speech.ProjectText", b =>

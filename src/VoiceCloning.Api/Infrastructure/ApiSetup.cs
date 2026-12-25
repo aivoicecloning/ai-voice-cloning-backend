@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -17,6 +18,8 @@ namespace VoiceCloning.Api.Infrastructure;
 internal static class Policies
 {
     public const string Admin = "admin";
+    public const string Read = "api-read";
+    public const string Create = "api-create";
 
     /// <summary>Limits what costs us money, disk space or processor time: new guests, uploads and new recordings.</summary>
     public const string Expensive = "expensive";
@@ -51,24 +54,30 @@ internal static class ApiSetup
 
     private static IServiceCollection AddSession(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(cookie =>
-        {
-            cookie.Cookie.Name = "session";
-            cookie.Cookie.HttpOnly = true;
-            cookie.Cookie.SameSite = SameSiteMode.Lax;
-            cookie.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
-            cookie.ExpireTimeSpan = TimeSpan.FromDays(180);
-            cookie.SlidingExpiration = true;
-            cookie.Events.OnRedirectToLogin = context => SetStatus(context.Response, StatusCodes.Status401Unauthorized);
-            cookie.Events.OnRedirectToAccessDenied =
-                context => SetStatus(context.Response, StatusCodes.Status403Forbidden);
-        });
+        services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+            .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthentication>(ApiKeyAuthentication.SchemeName, null)
+            .AddCookie(cookie =>
+            {
+                cookie.Cookie.Name = "session";
+                cookie.Cookie.HttpOnly = true;
+                cookie.Cookie.SameSite = SameSiteMode.Lax;
+                cookie.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+                cookie.ExpireTimeSpan = TimeSpan.FromDays(180);
+                cookie.SlidingExpiration = true;
+                cookie.Events.OnRedirectToLogin = context => SetStatus(context.Response, StatusCodes.Status401Unauthorized);
+                cookie.Events.OnRedirectToAccessDenied =
+                    context => SetStatus(context.Response, StatusCodes.Status403Forbidden);
+            });
 
         services.Configure<AdminOptions>(configuration.GetSection(AdminOptions.Section));
-        services.AddAuthorizationBuilder().AddPolicy(Policies.Admin, policy => policy.RequireAssertion(context =>
-            context.Resource is HttpContext http
-            && http.RequestServices.GetRequiredService<IOptions<AdminOptions>>().Value.IsAdmin(
-                context.User.FindFirstValue(ClaimTypes.Email))));
+        services.AddAuthorizationBuilder()
+            .AddPolicy(Policies.Read, policy => policy.AddAuthenticationSchemes(ApiKeyAuthentication.SchemeName)
+                .RequireAuthenticatedUser())
+            .AddPolicy(Policies.Create, policy => policy.RequireClaim(ApiKeyAuthentication.CreateClaim, "true"))
+            .AddPolicy(Policies.Admin, policy => policy.RequireAssertion(context =>
+                context.Resource is HttpContext http
+                && http.RequestServices.GetRequiredService<IOptions<AdminOptions>>().Value.IsAdmin(
+                    context.User.FindFirstValue(ClaimTypes.Email))));
         return services;
     }
 
@@ -82,6 +91,8 @@ internal static class ApiSetup
         return services.AddRateLimiter(limiter =>
         {
             limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            limiter.AddPolicy(Policies.Read, context => PerAddress(
+                context, Policies.Read, configuration.GetValue("RateLimits:ApiPerMinute", 240)));
             limiter.AddPolicy(Policies.Expensive, context => PerAddress(
                 context, Policies.Expensive, configuration.GetValue("RateLimits:ExpensivePerMinute", 20)));
             limiter.AddPolicy(Policies.Analytics, context => PerAddress(
