@@ -12,8 +12,12 @@ namespace VoiceCloning.Application.Speech;
 /// <summary>Runs one queued job. Duplicate deliveries are harmless: only one worker can start a job.</summary>
 public sealed class SpeechJobProcessor(
     ISpeechJobRepository jobs, VoiceService voices, IVoiceGateway gateway, WalletService wallet, IFileStorage files,
+    ITrainingFiles trainingFiles,
     IUnitOfWork unitOfWork, IOptions<SpeechOptions> options, TimeProvider clock, ILogger<SpeechJobProcessor> logger)
 {
+    /// <summary>A recording may wait long for its turn at the engine.</summary>
+    private static readonly TimeSpan AdapterLinkLifetime = TimeSpan.FromHours(6);
+
     public async Task ProcessAsync(Guid jobId, CancellationToken ct)
     {
         var job = await jobs.FindAsync(jobId, ct);
@@ -68,8 +72,11 @@ public sealed class SpeechJobProcessor(
         }
 
         await using var sample = await voices.OpenSampleAsync(voice, ct);
+        var adapter = voice.AdapterKey is { } key && trainingFiles.IsEnabled
+            ? trainingFiles.GetReadLink(key, AdapterLinkLifetime)
+            : null;
         var speech = await gateway.SynthesizeAsync(
-            new SynthesisRequest(job.SpokenText, job.Language, sample, voice.Transcript, job.AllowExternal), ct);
+            new SynthesisRequest(job.SpokenText, job.Language, sample, voice.Transcript, job.AllowExternal, adapter), ct);
 
         var audioKey = $"speech/{job.UserId}/{job.Id}";
         await files.SaveAsync(audioKey, new MemoryStream(speech.Audio), ct);

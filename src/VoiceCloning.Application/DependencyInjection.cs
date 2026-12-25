@@ -21,6 +21,8 @@ public static class DependencyInjection
             .AddScoped<GuestRetention>()
             .AddScoped<SupportNotifier>()
             .AddScoped<VoiceService>()
+            .AddScoped<VoiceTrainingService>()
+            .AddScoped<VoiceTrainingPass>()
             .AddScoped<WalletService>()
             .AddScoped<SubscriptionService>()
             .AddScoped<PlanService>()

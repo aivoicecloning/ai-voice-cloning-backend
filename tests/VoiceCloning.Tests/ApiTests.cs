@@ -469,4 +469,16 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal("/en", summary["pages"]![0]!["name"]!.GetValue<string>());
         Assert.Equal(1, summary["days"]![0]!["visitors"]!.GetValue<int>());
     }
+
+    [Fact]
+    public async Task Without_a_bucket_nobody_can_train_a_voice()
+    {
+        var client = new ApiClient(factory);
+        await client.SignInAsync("admin");
+        var voiceId = await client.CreateVoiceAsync();
+        var state = await ApiClient.ReadAsync(await client.Http.GetAsync($"api/voices/{voiceId}/training"));
+        Assert.False(state["isAllowed"]!.GetValue<bool>());
+        await ApiClient.AssertErrorAsync(
+            await VoiceTrainingTests.TrainAsync(client, voiceId), 503, "training_unavailable");
+    }
 }

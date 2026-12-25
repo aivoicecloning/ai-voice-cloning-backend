@@ -16,10 +16,25 @@ public sealed record GoogleSignInRequest(string? IdToken, string? AccessToken);
 
 public sealed record TelegramSignInRequest([Required] string IdToken);
 
-public sealed record VoiceResponse(Guid Id, string Name, string Language, bool IsPreset)
+public sealed record VoiceResponse(Guid Id, string Name, string Language, bool IsPreset, bool IsTrained)
 {
-    public static VoiceResponse From(Voice voice) => new(voice.Id, voice.Name, voice.Language, voice.IsPreset);
+    public static VoiceResponse From(Voice voice) => new(voice.Id, voice.Name, voice.Language, voice.IsPreset, voice.AdapterKey is not null);
 }
+
+public sealed class TrainVoiceRequest
+{
+    [Required] public IFormFile Recording { get; init; } = null!;
+    public bool ConsentConfirmed { get; init; }
+}
+
+public sealed record VoiceTrainingResponse(VoiceTrainingStatus Status, string? ErrorCode, DateTimeOffset CreatedAt)
+{
+    public static VoiceTrainingResponse From(VoiceTraining training) =>
+        new(training.Status, training.ErrorCode, training.CreatedAt);
+}
+
+/// <param name="IsAllowed">The person may start a training now.</param>
+public sealed record VoiceTrainingStateResponse(bool IsAllowed, VoiceTrainingResponse? Latest);
 
 public sealed class CreateVoiceRequest
 {

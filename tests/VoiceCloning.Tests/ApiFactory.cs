@@ -74,6 +74,7 @@ internal sealed class FakeVoiceGateway : IVoiceGateway
 
     public async Task<SynthesizedSpeech> SynthesizeAsync(SynthesisRequest request, CancellationToken ct)
     {
+        LastAdapter = request.Adapter;
         if (request.Text.EndsWith(SlowText))
         {
             await _slowEngine.Task.WaitAsync(ct);
@@ -82,6 +83,31 @@ internal sealed class FakeVoiceGateway : IVoiceGateway
         return request.Text == FailingText
             ? throw new VoiceGatewayException("generation_failed", isTransient: true, "Boom")
             : new SynthesizedSpeech("audio"u8.ToArray(), "audio/mpeg", UsedFallback: true);
+    }
+
+    public TrainingStatus TrainingStatus { get; set; } = TrainingStatus.Running;
+    public VoiceGatewayException? TrainingError { get; set; }
+    public List<TrainingRequest> Trainings { get; } = [];
+    public List<string> CancelledTrainings { get; } = [];
+    public Uri? LastAdapter { get; private set; }
+
+    public Task<string> StartTrainingAsync(TrainingRequest request, CancellationToken ct)
+    {
+        if (TrainingError is { } error)
+        {
+            throw error;
+        }
+
+        Trainings.Add(request);
+        return Task.FromResult($"job{Trainings.Count}");
+    }
+
+    public Task<TrainingStatus> GetTrainingStatusAsync(string id, CancellationToken ct) => Task.FromResult(TrainingStatus);
+
+    public Task CancelTrainingAsync(string id, CancellationToken ct)
+    {
+        CancelledTrainings.Add(id);
+        return Task.CompletedTask;
     }
 }
 

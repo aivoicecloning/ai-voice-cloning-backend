@@ -17,12 +17,16 @@ public sealed record PlanLimits
     /// <summary>Several texts can be voiced by one request.</summary>
     public bool SeveralTexts { get; init; }
 
+    /// <summary>How many voices can be trained in 30 days.</summary>
+    public int Trainings { get; init; }
+
     public PlanLimits Join(PlanLimits other) => new()
     {
         Voices = Math.Max(Voices, other.Voices),
         Projects = Math.Max(Projects, other.Projects),
         ActiveJobs = Math.Max(ActiveJobs, other.ActiveJobs),
         SeveralTexts = SeveralTexts || other.SeveralTexts,
+        Trainings = Math.Max(Trainings, other.Trainings),
     };
 }
 

@@ -524,6 +524,10 @@ namespace VoiceCloning.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AdapterKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<DateTimeOffset?>("ConsentConfirmedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -559,6 +563,61 @@ namespace VoiceCloning.Infrastructure.Persistence.Migrations
                     b.ToTable("voices", "voices");
                 });
 
+            modelBuilder.Entity("VoiceCloning.Domain.Voices.VoiceTraining", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("ExternalId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("VoiceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.HasIndex("VoiceId", "CreatedAt");
+
+                    b.HasIndex(new[] { "VoiceId" }, "IX_trainings_VoiceId_Unfinished")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN ('Queued', 'Running')");
+
+                    b.ToTable("trainings", "voices");
+                });
+
             modelBuilder.Entity("VoiceCloning.Domain.Identity.ApiKey", b =>
                 {
                     b.HasOne("VoiceCloning.Domain.Identity.User", null)
@@ -592,6 +651,15 @@ namespace VoiceCloning.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Source");
+                });
+
+            modelBuilder.Entity("VoiceCloning.Domain.Voices.VoiceTraining", b =>
+                {
+                    b.HasOne("VoiceCloning.Domain.Voices.Voice", null)
+                        .WithMany()
+                        .HasForeignKey("VoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

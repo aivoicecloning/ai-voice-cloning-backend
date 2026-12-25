@@ -28,6 +28,15 @@ internal sealed class StubVoiceGateway : IVoiceGateway
         return Task.FromResult(new SynthesizedSpeech(CreateTone(seconds), "audio/wav", UsedFallback: false));
     }
 
+    public Task<string> StartTrainingAsync(TrainingRequest request, CancellationToken ct) => throw NoTraining();
+
+    public Task<TrainingStatus> GetTrainingStatusAsync(string id, CancellationToken ct) => throw NoTraining();
+
+    public Task CancelTrainingAsync(string id, CancellationToken ct) => throw NoTraining();
+
+    private static VoiceGatewayException NoTraining() =>
+        new("training_unavailable", isTransient: true, "The stub cannot train voices.");
+
     private static byte[] CreateTone(double seconds)
     {
         var samples = (int)(seconds * SampleRate);

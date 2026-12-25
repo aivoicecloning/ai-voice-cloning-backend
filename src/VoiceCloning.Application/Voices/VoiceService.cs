@@ -12,7 +12,7 @@ public sealed record CreateVoiceCommand(
 
 public sealed class VoiceService(
     IVoiceRepository voices, IFileStorage files, IAudioNormalizer normalizer, LanguageCatalog languages,
-    PlanService plans, IUnitOfWork unitOfWork, IOptions<VoiceOptions> options, TimeProvider clock, ILogger<VoiceService> logger)
+    PlanService plans, VoiceTrainingService trainings, IUnitOfWork unitOfWork, IOptions<VoiceOptions> options, TimeProvider clock, ILogger<VoiceService> logger)
 {
     private const int MaxNameLength = 60;
     private const int MaxTranscriptLength = 1000;
@@ -87,6 +87,7 @@ public sealed class VoiceService(
 
     private async Task DeleteAsync(Voice voice, CancellationToken ct)
     {
+        await trainings.DeleteAllAsync(voice, ct);
         await files.DeleteAsync(voice.SampleKey, ct);
         voices.Remove(voice);
         await unitOfWork.SaveChangesAsync(ct);

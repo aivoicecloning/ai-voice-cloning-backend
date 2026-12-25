@@ -12,6 +12,31 @@ public interface IVoiceRepository
     void Remove(Voice voice);
 }
 
+public interface IVoiceTrainingRepository
+{
+    Task<VoiceTraining?> FindLatestAsync(Guid voiceId, CancellationToken ct);
+    Task<IReadOnlyList<VoiceTraining>> ListAsync(Guid voiceId, CancellationToken ct);
+    Task<IReadOnlyList<VoiceTraining>> ListUnfinishedAsync(CancellationToken ct);
+
+    /// <summary>Failed and cancelled ones do not count.</summary>
+    Task<int> CountAsync(Guid userId, DateTimeOffset since, CancellationToken ct);
+    void Add(VoiceTraining training);
+    void Remove(VoiceTraining training);
+}
+
+/// <summary>Files that a rented GPU can reach through links that expire.</summary>
+public interface ITrainingFiles
+{
+    /// <summary>Without a bucket voices cannot be trained.</summary>
+    bool IsEnabled { get; }
+    Task SaveAsync(string key, Stream content, CancellationToken ct);
+    /// <exception cref="FileNotFoundException">There is no such file.</exception>
+    Task<Stream> OpenReadAsync(string key, CancellationToken ct);
+    Task DeleteAsync(string key, CancellationToken ct);
+    Uri GetReadLink(string key, TimeSpan lifetime);
+    Uri GetWriteLink(string key, TimeSpan lifetime);
+}
+
 public interface IAudioNormalizer
 {
     /// <summary>Converts any supported recording to mono WAV, cut to the given length.</summary>

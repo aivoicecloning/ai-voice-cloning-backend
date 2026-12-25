@@ -1,6 +1,6 @@
 # Voice gateway contract
 
-The backend does not know how speech is made. It talks to any service that implements these three calls. Set its address
+The backend does not know how speech is made. It talks to any service that implements these calls. Set its address
 in `VoiceGateway__BaseUrl` and the shared key in `VoiceGateway__ApiKey`; the key is sent as `Authorization: Bearer`.
 Without an address the built-in stub is used.
 
@@ -30,12 +30,27 @@ Answers `{ "text": "Привет" }`. Text that is already in the target languag
 | `language` | Language of the text |
 | `sample` | WAV recording of the voice, 5 to 30 seconds, mono |
 | `sampleTranscript` | What is said in the recording; may be empty |
+| `adapterUrl` | Optional link to the trained voice; an engine that cannot use it speaks by the sample |
 | `allowExternal` | `true` when the user agreed to processing by third-party services |
 
 Answers with the audio itself and its `Content-Type`. The header `X-Used-Fallback: true` means that a backup engine was
 used and the voice may differ slightly.
 
 The call lasts as long as the synthesis. The sample must not be stored after the answer.
+
+## Training of voices
+
+`POST /v1/trainings` rents a GPU that learns one voice from a recording of 5 to 30 minutes:
+
+```json
+{ "language": "ru", "recordingUrl": "https://...", "adapterUrl": "https://...", "resultUrl": "https://..." }
+```
+
+The links expire after hours. The first is for `GET`, the others for one `PUT` each. Answers
+`{ "id": "...", "status": "queued" }`. `GET /v1/trainings/{id}` answers the same with `queued`, `running`, `completed`,
+`failed` or `cancelled`. `DELETE /v1/trainings/{id}` stops the training and gives the GPU back.
+
+The report at `resultUrl` is `{ "status": "completed" }` or `{ "status": "failed", "error": "not_enough_speech" }`.
 
 ## Errors
 
@@ -52,4 +67,6 @@ The call lasts as long as the synthesis. The sample must not be stored after the
 |---|---|
 | `generation_failed` | Any synthesis or translation failure |
 | `language_unsupported` | No engine speaks this language |
+| `training_unavailable` | Training is turned off or its service failed |
+| `budget_used_up` | Too much was spent today, the training waits |
 | `external_required` | Our own engine is unavailable and `allowExternal` is `false` |

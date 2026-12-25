@@ -16,9 +16,14 @@ public sealed class Voice
     public DateTimeOffset? ConsentConfirmedAt { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
+    /// <summary>The trained voice. Null when only the sample is used.</summary>
+    public string? AdapterKey { get; private set; }
+
     public bool IsPreset => OwnerId is null;
 
     public bool IsAvailableTo(Guid userId) => IsPreset || OwnerId == userId;
+
+    public void UseAdapter(string key) => AdapterKey = key;
 
     public void TransferTo(Guid ownerId) => OwnerId = ownerId;
 

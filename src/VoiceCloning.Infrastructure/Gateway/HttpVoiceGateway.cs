@@ -39,11 +39,43 @@ internal sealed class HttpVoiceGateway(IHttpClientFactory clients) : IVoiceGatew
             { new StringContent(request.AllowExternal ? "true" : "false"), "allowExternal" },
             { sample, "sample", "sample.wav" },
         };
+        if (request.Adapter is { } adapter)
+        {
+            form.Add(new StringContent(adapter.AbsoluteUri), "adapterUrl");
+        }
+
         using var response = await SendAsync(new HttpRequestMessage(HttpMethod.Post, "v1/speech") { Content = form }, ct);
         return new SynthesizedSpeech(
             await response.Content.ReadAsByteArrayAsync(ct),
             response.Content.Headers.ContentType?.MediaType ?? "audio/mpeg",
             response.Headers.TryGetValues(FallbackHeader, out var values) && values.Contains("true"));
+    }
+
+    public async Task<string> StartTrainingAsync(TrainingRequest request, CancellationToken ct)
+    {
+        var message = new HttpRequestMessage(HttpMethod.Post, "v1/trainings")
+        {
+            Content = JsonContent.Create(new
+            {
+                language = request.Language,
+                recordingUrl = request.Recording.AbsoluteUri,
+                adapterUrl = request.Adapter.AbsoluteUri,
+                resultUrl = request.Result.AbsoluteUri,
+            }),
+        };
+        using var response = await SendAsync(message, ct);
+        return (await ReadAsync<Training>(response, ct)).Id;
+    }
+
+    public async Task<TrainingStatus> GetTrainingStatusAsync(string id, CancellationToken ct)
+    {
+        using var response = await SendAsync(new HttpRequestMessage(HttpMethod.Get, $"v1/trainings/{id}"), ct);
+        return Enum.Parse<TrainingStatus>((await ReadAsync<Training>(response, ct)).Status, ignoreCase: true);
+    }
+
+    public async Task CancelTrainingAsync(string id, CancellationToken ct)
+    {
+        using var response = await SendAsync(new HttpRequestMessage(HttpMethod.Delete, $"v1/trainings/{id}"), ct);
     }
 
     private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -96,6 +128,8 @@ internal sealed class HttpVoiceGateway(IHttpClientFactory clients) : IVoiceGatew
         ?? throw new VoiceGatewayException(DefaultErrorCode, isTransient: true, "The voice gateway sent no data.");
 
     private sealed record Translation(string Text);
+
+    private sealed record Training(string Id, string Status);
 
     private sealed record GatewayError(string? Code, string? Message);
 }

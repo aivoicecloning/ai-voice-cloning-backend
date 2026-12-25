@@ -12,10 +12,20 @@ internal sealed class S3FileStorage(IOptions<StorageOptions> options) : IFileSto
     private readonly string _bucket = options.Value.S3.Bucket;
     private readonly AmazonS3Client _client = CreateClient(options.Value.S3);
 
-    public async Task SaveAsync(string key, Stream content, CancellationToken ct) =>
-        await _client.PutObjectAsync(new PutObjectRequest
+    public Task SaveAsync(string key, Stream content, CancellationToken ct) =>
+        SaveAsync(_client, _bucket, key, content, ct);
+
+    public Task<Stream> OpenReadAsync(string key, CancellationToken ct) => OpenReadAsync(_client, _bucket, key, ct);
+
+    public Task DeleteAsync(string key, CancellationToken ct) => _client.DeleteObjectAsync(_bucket, key, ct);
+
+    public void Dispose() => _client.Dispose();
+
+    internal static async Task SaveAsync(
+        AmazonS3Client client, string bucket, string key, Stream content, CancellationToken ct) =>
+        await client.PutObjectAsync(new PutObjectRequest
         {
-            BucketName = _bucket,
+            BucketName = bucket,
             Key = key,
             InputStream = content,
             AutoCloseStream = false,
@@ -23,11 +33,12 @@ internal sealed class S3FileStorage(IOptions<StorageOptions> options) : IFileSto
             UseChunkEncoding = false,
         }, ct);
 
-    public async Task<Stream> OpenReadAsync(string key, CancellationToken ct)
+    internal static async Task<Stream> OpenReadAsync(
+        AmazonS3Client client, string bucket, string key, CancellationToken ct)
     {
         try
         {
-            using var response = await _client.GetObjectAsync(_bucket, key, ct);
+            using var response = await client.GetObjectAsync(bucket, key, ct);
 
             // Players ask for ranges, and those need a stream with a position. The files are a few megabytes at most.
             var content = new MemoryStream((int)response.ContentLength);
@@ -41,15 +52,11 @@ internal sealed class S3FileStorage(IOptions<StorageOptions> options) : IFileSto
         }
     }
 
-    public Task DeleteAsync(string key, CancellationToken ct) => _client.DeleteObjectAsync(_bucket, key, ct);
-
-    public void Dispose() => _client.Dispose();
-
-    private static AmazonS3Client CreateClient(S3Options s3) => new(
+    internal static AmazonS3Client CreateClient(S3Options s3, string? address = null) => new(
         new BasicAWSCredentials(s3.AccessKey, s3.SecretKey),
         new AmazonS3Config
         {
-            ServiceURL = s3.ServiceUrl,
+            ServiceURL = address ?? s3.ServiceUrl,
             AuthenticationRegion = s3.Region,
             ForcePathStyle = true,
             // Other storages than Amazon may reject the newer checksums.
