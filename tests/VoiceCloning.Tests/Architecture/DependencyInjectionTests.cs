@@ -63,7 +63,7 @@ public sealed class DependencyInjectionTests
         Assert.NotSame(key, other.ServiceProvider.GetRequiredService<ICurrentApiKey>());
         if (api)
         {
-            var controllers = typeof(ApiSetup).Assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(ControllerBase)));
+            var controllers = typeof(ApiSetup).Assembly.GetTypes().Where(t => !t.IsAbstract && t.IsSubclassOf(typeof(ControllerBase)));
             Assert.NotEmpty(controllers);
             foreach (var type in controllers)
             {

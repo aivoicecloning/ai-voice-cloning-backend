@@ -13,8 +13,8 @@ namespace VoiceCloning.Api.Controllers;
 [ApiController]
 [Route("api/session")]
 public sealed class SessionController(
-    ICurrentUser currentUser, IAccountService accounts, IUserDataEraser eraser, IWalletReader wallet, ISubscriptionReader subscriptions, IOptions<SpeechOptions> speech,
-    IOptions<AdminOptions> admin) : ControllerBase
+    ICurrentUser currentUser, IAccountService accounts, IWalletReader wallet,
+    ISubscriptionReader subscriptions, IOptions<SpeechOptions> speech, IOptions<AdminOptions> admin) : ControllerBase
 {
     /// <summary>Returns 204 when the visitor has no session yet, so that reading a page never creates an account.</summary>
     [HttpGet]
@@ -62,7 +62,7 @@ public sealed class SessionController(
 
     /// <summary>Deletes the account with all voices and recordings.</summary>
     [HttpDelete("account")]
-    public async Task<NoContentResult> DeleteAccount(CancellationToken ct)
+    public async Task<NoContentResult> DeleteAccount([FromServices] IUserDataEraser eraser, CancellationToken ct)
     {
         var user = await currentUser.GetAsync(ct);
         await eraser.EraseAsync(user.Id, ct);

@@ -10,7 +10,7 @@ namespace VoiceCloning.Api.Controllers;
 
 [ApiController]
 [Route("api/billing")]
-public sealed class BillingController(IOrderService orders, ISubscriptionCancellation subscriptions, ICurrentUser currentUser) : ControllerBase
+public sealed class BillingController(IOrderService orders, ICurrentUser currentUser) : ControllerBase
 {
     private const int MaxNotificationBytes = 64 * 1024;
 
@@ -43,7 +43,8 @@ public sealed class BillingController(IOrderService orders, ISubscriptionCancell
     /// <summary>Stops the payments. The tokens stay until the end of the paid time.</summary>
     [HttpDelete("subscription")]
     [EnableRateLimiting(Policies.Expensive)]
-    public async Task<NoContentResult> CancelSubscription(CancellationToken ct)
+    public async Task<NoContentResult> CancelSubscription(
+        [FromServices] ISubscriptionCancellation subscriptions, CancellationToken ct)
     {
         await subscriptions.CancelAsync((await currentUser.GetSignedInAsync(ct)).Id, ct);
         return NoContent();

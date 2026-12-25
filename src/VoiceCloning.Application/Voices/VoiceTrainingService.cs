@@ -35,10 +35,16 @@ internal sealed class VoiceTrainingService(
     public async Task<VoiceTrainingState> GetAsync(Guid voiceId, Guid userId, bool isUnlimited, CancellationToken ct)
     {
         await FindVoiceAsync(voiceId, userId, ct);
+        var latest = await trainings.FindLatestAsync(voiceId, ct);
+        if (latest is not null && !apiKeys.CanRead(latest.ApiKeyId))
+        {
+            throw AppException.NotFound("Training");
+        }
+
         return new VoiceTrainingState(
             files.IsEnabled && gateway.IsEnabled && (isUnlimited || await HasQuotaAsync(
                 userId, (await plans.GetLimitsAsync(userId, ct)).Trainings, ct)),
-            await trainings.FindLatestAsync(voiceId, ct));
+            latest);
     }
 
     public async Task<VoiceTraining> StartAsync(
@@ -94,7 +100,8 @@ internal sealed class VoiceTrainingService(
     public async Task CancelAsync(Guid voiceId, Guid userId, CancellationToken ct)
     {
         await FindVoiceAsync(voiceId, userId, ct);
-        if (await trainings.FindLatestAsync(voiceId, ct) is not { IsFinished: false } training)
+        if (await trainings.FindLatestAsync(voiceId, ct) is not { IsFinished: false } training
+            || (apiKeys.Key is { CanManage: false } key && training.ApiKeyId != key.Id))
         {
             throw AppException.NotFound("Training");
         }

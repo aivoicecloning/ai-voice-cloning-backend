@@ -33,8 +33,7 @@ public sealed class VoicesController(IVoiceReader voices, IVoiceManagement manag
         var user = await currentUser.GetAsync(ct);
         await using var recording = request.Recording.OpenReadStream();
         var voice = await management.CreateAsync(
-            new CreateVoiceCommand(
-                user.Id, request.Name, request.Language, recording, request.Transcript, request.ConsentConfirmed), ct);
+            request.ToCommand(user.Id, recording), ct);
         return VoiceResponse.From(voice);
     }
 

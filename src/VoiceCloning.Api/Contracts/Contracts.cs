@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using VoiceCloning.Application.Billing;
 using VoiceCloning.Application.Speech;
+using VoiceCloning.Application.Voices;
 using VoiceCloning.Domain.Speech;
 using VoiceCloning.Domain.Voices;
 
@@ -34,7 +35,11 @@ public sealed record VoiceTrainingResponse(Guid Id, VoiceTrainingStatus Status, 
 }
 
 /// <param name="IsAllowed">The person may start a training now.</param>
-public sealed record VoiceTrainingStateResponse(bool IsAllowed, VoiceTrainingResponse? Latest);
+public sealed record VoiceTrainingStateResponse(bool IsAllowed, VoiceTrainingResponse? Latest)
+{
+    public static VoiceTrainingStateResponse From(VoiceTrainingState state) =>
+        new(state.IsAllowed, state.Latest is { } training ? VoiceTrainingResponse.From(training) : null);
+}
 
 public sealed class CreateVoiceRequest
 {
@@ -43,6 +48,9 @@ public sealed class CreateVoiceRequest
     [Required] public IFormFile Recording { get; init; } = null!;
     public string? Transcript { get; init; }
     public bool ConsentConfirmed { get; init; }
+
+    public CreateVoiceCommand ToCommand(Guid userId, Stream recording) =>
+        new(userId, Name, Language, recording, Transcript, ConsentConfirmed);
 }
 
 public sealed record CreateSpeechRequest(
