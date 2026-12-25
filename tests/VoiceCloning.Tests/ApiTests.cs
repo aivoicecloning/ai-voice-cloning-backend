@@ -379,7 +379,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await client.StartSessionAsync();
 
         await using var scope = factory.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<GuestRetention>().RunAsync(default);
+        await scope.ServiceProvider.GetRequiredService<IGuestRetention>().RunAsync(default);
 
         Assert.Equal(HttpStatusCode.OK, (await client.Http.GetAsync("api/session")).StatusCode);
     }

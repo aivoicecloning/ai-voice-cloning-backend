@@ -19,7 +19,7 @@ namespace VoiceCloning.Api.Controllers;
 [EnableRateLimiting(Policies.Read)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class DeveloperLibraryController(
-    CurrentUser currentUser, ProjectService projects, SpeechService speech, VoiceService voices) : ControllerBase
+    ICurrentUser currentUser, ProjectService projects, SpeechService speech, VoiceService voices) : ControllerBase
 {
     private Guid Owner => currentUser.Id!.Value;
 

@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using VoiceCloning.Application.Common;
-using VoiceCloning.Application.Speech;
 using VoiceCloning.Domain.Analytics;
 using VoiceCloning.Domain.Billing;
 using VoiceCloning.Domain.Identity;

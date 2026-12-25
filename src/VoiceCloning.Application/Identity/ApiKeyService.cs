@@ -5,12 +5,6 @@ using VoiceCloning.Domain.Identity;
 
 namespace VoiceCloning.Application.Identity;
 
-/// <summary>Set only by the bearer authentication scheme, never by browser cookies or a client-supplied ID.</summary>
-public sealed class ApiKeyContext
-{
-    public ApiKey? Key { get; set; }
-}
-
 public interface IApiKeyRepository
 {
     Task<IReadOnlyList<ApiKey>> ListAsync(Guid userId, CancellationToken ct);
@@ -20,7 +14,21 @@ public interface IApiKeyRepository
     Task<bool> DeleteAsync(Guid userId, Guid id, CancellationToken ct);
 }
 
-public sealed class ApiKeyService(IApiKeyRepository keys, TimeProvider clock)
+public interface IApiKeyService
+{
+    Task<IReadOnlyList<ApiKey>> ListAsync(Guid userId, CancellationToken ct);
+    Task<(ApiKey Key, string Secret)> IssueAsync(
+        Guid userId, string name, bool canCreate, bool canReadLibrary, bool canManage, long? tokenLimit,
+        string? webhookUrl, CancellationToken ct);
+    Task RevokeAsync(Guid userId, Guid id, CancellationToken ct);
+}
+
+public interface IApiKeyAuthenticator
+{
+    Task<ApiKey?> AuthenticateAsync(string secret, CancellationToken ct);
+}
+
+internal sealed class ApiKeyService(IApiKeyRepository keys, TimeProvider clock) : IApiKeyService, IApiKeyAuthenticator
 {
     private const string Prefix = "avc_";
     private const int SecretBytes = 32;
@@ -32,7 +40,7 @@ public sealed class ApiKeyService(IApiKeyRepository keys, TimeProvider clock)
         string? webhookUrl, CancellationToken ct)
     {
         webhookUrl = string.IsNullOrWhiteSpace(webhookUrl) ? null : webhookUrl.Trim();
-        if (webhookUrl != null && (!canCreate || !IsWebhookAddress(webhookUrl)))
+        if (webhookUrl != null && (!canCreate || !WebhookPolicy.IsWebhookAddress(webhookUrl)))
         {
             throw AppException.Validation("webhook_invalid", "Use a public HTTPS endpoint on port 443.");
         }
@@ -47,15 +55,6 @@ public sealed class ApiKeyService(IApiKeyRepository keys, TimeProvider clock)
 
         return (key, secret);
     }
-
-    public static bool IsWebhookAddress(string value) =>
-        Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
-        uri.Port == 443 && uri.HostNameType == UriHostNameType.Dns && uri.Host.Contains('.') &&
-        !uri.IsLoopback && uri.UserInfo.Length == 0 && uri.Fragment.Length == 0 && uri.Query.Length == 0;
-
-    // A separate, domain-specific secret for the receiver. It cannot be used to authenticate to the API.
-    public static string SigningSecret(ApiKey key) =>
-        Convert.ToHexStringLower(HMACSHA256.HashData(Convert.FromHexString(key.Digest), "api-webhook-v1"u8));
 
     public async Task RevokeAsync(Guid userId, Guid id, CancellationToken ct)
     {

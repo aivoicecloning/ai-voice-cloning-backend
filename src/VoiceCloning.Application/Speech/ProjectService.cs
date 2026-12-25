@@ -14,7 +14,7 @@ public sealed record TextWithRecordings(ProjectText Text, IReadOnlyList<SpeechJo
 
 public sealed class ProjectService(
     IProjectRepository projects, ISpeechJobRepository jobs, SpeechService speech, WalletService wallet, PlanService plans, IUnitOfWork unitOfWork,
-    IOptions<SpeechOptions> options, TimeProvider clock, ApiKeyContext apiKeys, IApiKeyRepository apiKeyStore)
+    IOptions<SpeechOptions> options, TimeProvider clock, ICurrentApiKey apiKeys, IApiKeyRepository apiKeyStore)
 {
     private const int MaxNameLength = 60;
 

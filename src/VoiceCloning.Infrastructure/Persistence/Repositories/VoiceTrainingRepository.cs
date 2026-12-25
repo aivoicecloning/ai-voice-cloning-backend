@@ -1,6 +1,6 @@
+using VoiceCloning.Application.Common;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using VoiceCloning.Application.Speech;
 using VoiceCloning.Application.Voices;
 using VoiceCloning.Domain.Voices;
 

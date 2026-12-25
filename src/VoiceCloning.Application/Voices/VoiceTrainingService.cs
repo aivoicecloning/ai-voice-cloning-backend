@@ -3,7 +3,6 @@ using VoiceCloning.Application.Billing;
 using VoiceCloning.Application.Common;
 using VoiceCloning.Application.Gateway;
 using VoiceCloning.Application.Identity;
-using VoiceCloning.Application.Speech;
 using VoiceCloning.Domain.Voices;
 
 namespace VoiceCloning.Application.Voices;
@@ -14,7 +13,7 @@ public sealed record VoiceTrainingState(bool IsAllowed, VoiceTraining? Latest);
 /// <summary>What a person does with the training of a voice. The work itself goes on in <see cref="VoiceTrainingPass"/>.</summary>
 public sealed class VoiceTrainingService(
     IVoiceRepository voices, IVoiceTrainingRepository trainings, ITrainingFiles files, IVoiceGateway gateway,
-    PlanService plans, IUnitOfWork unitOfWork, TimeProvider clock, ApiKeyContext apiKeys, WebhookService webhooks,
+    PlanService plans, IUnitOfWork unitOfWork, TimeProvider clock, ICurrentApiKey apiKeys, IWebhookEventWriter webhooks,
     ILogger<VoiceTrainingService> logger)
 {
     /// <summary>Cloudflare lets through 100 MB. That is 30 minutes of MP3 with a lot to spare.</summary>

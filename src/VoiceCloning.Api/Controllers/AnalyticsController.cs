@@ -10,7 +10,7 @@ namespace VoiceCloning.Api.Controllers;
 
 [ApiController]
 [Route("api/analytics")]
-public sealed class AnalyticsController(AnalyticsService analytics, CurrentUser currentUser) : ControllerBase
+public sealed class AnalyticsController(AnalyticsService analytics, ICurrentUser currentUser) : ControllerBase
 {
     [HttpPost("events")]
     [EnableRateLimiting(Policies.Analytics)]

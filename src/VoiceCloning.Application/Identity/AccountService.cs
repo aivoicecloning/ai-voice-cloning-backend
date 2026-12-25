@@ -5,12 +5,18 @@ using VoiceCloning.Domain.Identity;
 
 namespace VoiceCloning.Application.Identity;
 
-public sealed class AccountService(
-    IUserRepository users, IGoogleTokenVerifier google, ITelegramTokenVerifier telegram, WalletService wallet,
-    VoiceService voices, IUnitOfWork unitOfWork, TimeProvider clock)
+public interface IAccountService
 {
-    public Task<User?> FindAsync(Guid userId, CancellationToken ct) => users.FindAsync(userId, ct);
+    Task<User> CreateGuestAsync(CancellationToken ct);
+    Task<User> SignInWithGoogleAsync(
+        string? idToken, string? accessToken, Guid? currentUserId, CancellationToken ct);
+    Task<User> SignInWithTelegramAsync(string idToken, Guid? currentUserId, CancellationToken ct);
+}
 
+internal sealed class AccountService(
+    IUserRepository users, IGoogleTokenVerifier google, ITelegramTokenVerifier telegram, WalletService wallet,
+    VoiceService voices, IUnitOfWork unitOfWork, TimeProvider clock) : IAccountService
+{
     /// <summary>A guest can only save a voice. Tokens are granted after signing in.</summary>
     public async Task<User> CreateGuestAsync(CancellationToken ct)
     {

@@ -18,7 +18,7 @@ internal sealed class WebhookSender(IHttpClientFactory clients) : IWebhookSender
 
     public async Task SendAsync(WebhookDelivery delivery, ApiKey key, CancellationToken ct)
     {
-        if (key.WebhookUrl is not { } url || !ApiKeyService.IsWebhookAddress(url))
+        if (key.WebhookUrl is not { } url || !WebhookPolicy.IsWebhookAddress(url))
         {
             throw new HttpRequestException("The webhook address is not acceptable.");
         }
@@ -42,7 +42,7 @@ internal sealed class WebhookSender(IHttpClientFactory clients) : IWebhookSender
 
     private static string Signature(WebhookDelivery delivery, string timestamp, ApiKey key) =>
         Convert.ToHexStringLower(HMACSHA256.HashData(
-            Convert.FromHexString(ApiKeyService.SigningSecret(key)),
+            Convert.FromHexString(WebhookPolicy.SigningSecret(key)),
             Encoding.UTF8.GetBytes($"{delivery.Id}.{timestamp}.{delivery.Payload}")));
 
     public static SocketsHttpHandler CreateHandler() => new()

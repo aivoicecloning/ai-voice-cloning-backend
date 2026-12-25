@@ -10,7 +10,7 @@ namespace VoiceCloning.Api.Infrastructure;
 /// <summary>Opt-in only. A key must never authenticate a session, a purchase or an admin action.</summary>
 internal sealed class ApiKeyAuthentication(
     IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder,
-    ApiKeyService keys, ApiKeyContext keyContext)
+    IApiKeyAuthenticator keys, IApiKeyContextWriter keyContext)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     public const string SchemeName = "ApiKey";
@@ -26,7 +26,7 @@ internal sealed class ApiKeyAuthentication(
             return AuthenticateResult.Fail("A valid API key is required.");
         }
 
-        keyContext.Key = key;
+        keyContext.Set(key);
         var identity = new ClaimsIdentity(SchemeName);
         identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, key.UserId.ToString()));
         if (key.CanReadLibrary || key.CanManage) identity.AddClaim(new Claim(Policies.Library, "true"));

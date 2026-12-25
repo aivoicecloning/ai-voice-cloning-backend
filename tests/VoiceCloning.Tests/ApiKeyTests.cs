@@ -237,7 +237,7 @@ public sealed class ApiKeyTests(ApiFactory factory) : IClassFixture<ApiFactory>
             Assert.Contains(jobId, delivery.Payload);
             Assert.Contains(delivery.Id.ToString(), delivery.Payload);
 
-            await scope.ServiceProvider.GetRequiredService<WebhookDeliveryPass>().RunAsync(default);
+            await scope.ServiceProvider.GetRequiredService<IWebhookDeliveryPass>().RunAsync(default);
             var call = Assert.Single(factory.Webhooks.Sent);
             Assert.Equal((delivery.Id, delivery.EventType, delivery.Payload), (call.DeliveryId, call.EventType, call.Payload));
             var sent = await db.WebhookDeliveries.AsNoTracking().SingleAsync(d => d.Id == delivery.Id);
@@ -364,7 +364,7 @@ public sealed class ApiKeyTests(ApiFactory factory) : IClassFixture<ApiFactory>
             {
                 var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                 deliveryId = (await db.WebhookDeliveries.AsNoTracking().SingleAsync(d => d.ApiKeyId == keyId)).Id;
-                await scope.ServiceProvider.GetRequiredService<WebhookDeliveryPass>().RunAsync(default);
+                await scope.ServiceProvider.GetRequiredService<IWebhookDeliveryPass>().RunAsync(default);
             }
 
             await using (var scope = factory.Services.CreateAsyncScope())
@@ -381,7 +381,7 @@ public sealed class ApiKeyTests(ApiFactory factory) : IClassFixture<ApiFactory>
             factory.Webhooks.Fail = false;
             await using (var scope = factory.Services.CreateAsyncScope())
             {
-                await scope.ServiceProvider.GetRequiredService<WebhookDeliveryPass>().RunAsync(default);
+                await scope.ServiceProvider.GetRequiredService<IWebhookDeliveryPass>().RunAsync(default);
                 var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                 var delivered = await db.WebhookDeliveries.AsNoTracking().SingleAsync(d => d.Id == deliveryId);
                 Assert.Equal((WebhookDeliveryStatus.Delivered, 2), (delivered.Status, delivered.Attempts));
@@ -427,7 +427,7 @@ public sealed class ApiKeyTests(ApiFactory factory) : IClassFixture<ApiFactory>
                 }
 
                 await using var scope = factory.Services.CreateAsyncScope();
-                await scope.ServiceProvider.GetRequiredService<WebhookDeliveryPass>().RunAsync(default);
+                await scope.ServiceProvider.GetRequiredService<IWebhookDeliveryPass>().RunAsync(default);
             }
 
             await using (var scope = factory.Services.CreateAsyncScope())

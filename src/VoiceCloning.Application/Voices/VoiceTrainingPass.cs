@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging;
 using VoiceCloning.Application.Common;
 using VoiceCloning.Application.Gateway;
 using VoiceCloning.Application.Identity;
-using VoiceCloning.Application.Speech;
 using VoiceCloning.Domain.Voices;
 
 namespace VoiceCloning.Application.Voices;
@@ -14,7 +13,7 @@ namespace VoiceCloning.Application.Voices;
 /// </summary>
 public sealed class VoiceTrainingPass(
     IVoiceTrainingRepository trainings, IVoiceRepository voices, ITrainingFiles files, IVoiceGateway gateway,
-    WebhookService webhooks, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<VoiceTrainingPass> logger)
+    IWebhookEventWriter webhooks, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<VoiceTrainingPass> logger)
 {
     private const string FailedCode = "training_failed";
 

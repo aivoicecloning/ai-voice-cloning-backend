@@ -4,12 +4,17 @@ using VoiceCloning.Domain.Identity;
 
 namespace VoiceCloning.Application.Identity;
 
+public interface IWebhookDeliveryPass
+{
+    Task RunAsync(CancellationToken ct);
+}
+
 /// <summary>
 /// Sends queued webhooks. Delivery is at-least-once; the event ID lets receivers ignore a repeated one.
 /// </summary>
-public sealed class WebhookDeliveryPass(
+internal sealed class WebhookDeliveryPass(
     IWebhookDeliveryRepository deliveries, IApiKeyRepository keys, IWebhookSender sender, IUnitOfWork unitOfWork,
-    TimeProvider clock, ILogger<WebhookDeliveryPass> logger)
+    TimeProvider clock, ILogger<WebhookDeliveryPass> logger) : IWebhookDeliveryPass
 {
     private const int BatchSize = 20;
     private const int MaxAttempts = 10;

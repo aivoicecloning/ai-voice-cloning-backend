@@ -11,7 +11,7 @@ namespace VoiceCloning.Api.Controllers;
 [ApiController]
 [Route("api/voices/{id:guid}/training")]
 public sealed class VoiceTrainingController(
-    VoiceTrainingService trainings, CurrentUser currentUser, IOptions<AdminOptions> admins) : ControllerBase
+    VoiceTrainingService trainings, ICurrentUser currentUser, IOptions<AdminOptions> admins) : ControllerBase
 {
     [HttpGet]
     public async Task<VoiceTrainingStateResponse> Get(Guid id, CancellationToken ct)

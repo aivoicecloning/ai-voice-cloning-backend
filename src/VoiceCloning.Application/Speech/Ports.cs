@@ -77,9 +77,6 @@ public interface IProjectRepository
 /// <param name="Version">Another one after every change of the texts or the recordings of the project.</param>
 public sealed record ProjectInList(Project Project, long Version);
 
-/// <summary>Raised when another worker changed the job first.</summary>
-public sealed class ConcurrentUpdateException(Exception? inner = null) : Exception("The record was changed concurrently.", inner);
-
 /// <summary>
 /// Jobs that may only use our own engine wait separately from those that may use external services. Our engine can be
 /// slow, and the others must not wait for it.

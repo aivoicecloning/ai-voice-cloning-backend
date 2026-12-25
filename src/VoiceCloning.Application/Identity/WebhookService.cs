@@ -29,9 +29,15 @@ public interface IWebhookSender
     Task SendAsync(WebhookDelivery delivery, ApiKey key, CancellationToken ct);
 }
 
+public interface IWebhookEventWriter
+{
+    Task NotifyAsync(
+        Guid? apiKeyId, Guid userId, string eventType, object data, CancellationToken ct);
+}
+
 /// <summary>Writes webhook events together with the state change they describe, in one database transaction.</summary>
-public sealed class WebhookService(
-    IApiKeyRepository keys, IWebhookDeliveryRepository deliveries, TimeProvider clock)
+internal sealed class WebhookService(
+    IApiKeyRepository keys, IWebhookDeliveryRepository deliveries, TimeProvider clock) : IWebhookEventWriter
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 

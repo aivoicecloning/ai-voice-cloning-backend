@@ -8,7 +8,7 @@ namespace VoiceCloning.Api.Controllers;
 
 [ApiController]
 [Route("api/projects")]
-public sealed class ProjectsController(ProjectService projects, CurrentUser currentUser) : ControllerBase
+public sealed class ProjectsController(ProjectService projects, ICurrentUser currentUser) : ControllerBase
 {
     /// <summary>Empty for visitors who have not signed in.</summary>
     [HttpGet]

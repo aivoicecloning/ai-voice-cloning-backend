@@ -2,9 +2,13 @@ using VoiceCloning.Domain.Identity;
 
 namespace VoiceCloning.Application.Identity;
 
-public interface IUserRepository
+public interface IUserReader
 {
     Task<User?> FindAsync(Guid id, CancellationToken ct);
+}
+
+public interface IUserRepository : IUserReader
+{
     Task<User?> FindByGoogleSubjectAsync(string subject, CancellationToken ct);
     Task<User?> FindByTelegramIdAsync(long telegramId, CancellationToken ct);
     Task<IReadOnlyList<Guid>> FindGuestsCreatedBeforeAsync(DateTimeOffset moment, int limit, CancellationToken ct);

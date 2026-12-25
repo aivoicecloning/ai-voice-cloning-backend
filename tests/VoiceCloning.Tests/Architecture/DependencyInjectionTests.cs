@@ -58,7 +58,9 @@ public sealed class DependencyInjectionTests
         }
 
         Assert.Same(provider.GetRequiredService<AppDbContext>(), provider.GetRequiredService<IUnitOfWork>());
-        Assert.NotSame(provider.GetRequiredService<ApiKeyContext>(), other.ServiceProvider.GetRequiredService<ApiKeyContext>());
+        var key = provider.GetRequiredService<ICurrentApiKey>();
+        Assert.Same(key, provider.GetRequiredService<IApiKeyContextWriter>());
+        Assert.NotSame(key, other.ServiceProvider.GetRequiredService<ICurrentApiKey>());
         if (api)
         {
             var controllers = typeof(ApiSetup).Assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(ControllerBase)));

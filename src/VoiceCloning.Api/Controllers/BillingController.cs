@@ -12,7 +12,7 @@ namespace VoiceCloning.Api.Controllers;
 
 [ApiController]
 [Route("api/billing")]
-public sealed class BillingController(OrderService orders, SubscriptionService subscriptions, CurrentUser currentUser) : ControllerBase
+public sealed class BillingController(OrderService orders, SubscriptionService subscriptions, ICurrentUser currentUser) : ControllerBase
 {
     private const int MaxNotificationBytes = 64 * 1024;
 

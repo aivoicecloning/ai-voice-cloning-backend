@@ -42,7 +42,7 @@ public static class ApiSetup
         services.AddProblemDetails();
         services.AddExceptionHandler<AppExceptionHandler>();
         services.AddHttpContextAccessor();
-        services.AddScoped<CurrentUser>();
+        services.AddScoped<ICurrentUser, CurrentUser>();
         services.AddHealthChecks();
         services.AddDataProtection().PersistKeysToDbContext<AppDbContext>();
 

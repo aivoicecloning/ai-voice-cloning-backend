@@ -7,11 +7,16 @@ using VoiceCloning.Application.Voices;
 
 namespace VoiceCloning.Application.Identity;
 
+public interface IUserDataEraser
+{
+    Task EraseAsync(Guid userId, CancellationToken ct);
+}
+
 /// <summary>Removes a person's voices, recordings and account. Voice samples are biometric data, so files go first.</summary>
-public sealed class UserDataEraser(
+internal sealed class UserDataEraser(
     VoiceService voices, SpeechService speech, ProjectService projects, IWalletRepository wallets,
     SubscriptionService subscriptions, SupportService support, IUserRepository users, IAnalyticsRepository analytics,
-    ILogger<UserDataEraser> logger)
+    ILogger<UserDataEraser> logger) : IUserDataEraser
 {
     public async Task EraseAsync(Guid userId, CancellationToken ct)
     {

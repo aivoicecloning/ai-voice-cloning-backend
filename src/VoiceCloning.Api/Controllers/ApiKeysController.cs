@@ -26,7 +26,7 @@ public sealed record IssuedKey(KeyInfo Key, string Secret, string? WebhookSecret
 [ApiController]
 [Route("api/keys")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class ApiKeysController(CurrentUser currentUser, ApiKeyService keys) : ControllerBase
+public sealed class ApiKeysController(ICurrentUser currentUser, IApiKeyService keys) : ControllerBase
 {
     [HttpGet]
     public async Task<IEnumerable<KeyInfo>> List(CancellationToken ct)
@@ -43,7 +43,7 @@ public sealed class ApiKeysController(CurrentUser currentUser, ApiKeyService key
         var (key, secret) = await keys.IssueAsync(user.Id, request.Name, request.CanCreate,
             request.CanReadLibrary, request.CanManage, request.TokenLimit, request.WebhookUrl, ct);
         return new IssuedKey(KeyInfo.From(key), secret,
-            key.WebhookUrl == null ? null : ApiKeyService.SigningSecret(key));
+            key.WebhookUrl == null ? null : WebhookPolicy.SigningSecret(key));
     }
 
     [HttpDelete("{id:guid}")]

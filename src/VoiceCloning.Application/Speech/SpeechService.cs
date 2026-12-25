@@ -20,7 +20,7 @@ public sealed record CreateSpeechCommand(
 public sealed class SpeechService(
     ISpeechJobRepository jobs, IProjectRepository projects, VoiceService voices, WalletService wallet, PlanService plans, LanguageCatalog languages,
     SpeechJobPublisher publisher, IFileStorage files, IUnitOfWork unitOfWork, IOptions<SpeechOptions> options, TimeProvider clock,
-    ApiKeyContext apiKeys, ILogger<SpeechService> logger)
+    ICurrentApiKey apiKeys, ILogger<SpeechService> logger)
 {
     private const int MaxPageSize = 50;
 

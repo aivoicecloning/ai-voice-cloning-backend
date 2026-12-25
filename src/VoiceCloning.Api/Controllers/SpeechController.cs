@@ -9,7 +9,7 @@ namespace VoiceCloning.Api.Controllers;
 
 [ApiController]
 [Route("api/speech")]
-public sealed class SpeechController(SpeechService speech, CurrentUser currentUser) : ControllerBase
+public sealed class SpeechController(SpeechService speech, ICurrentUser currentUser) : ControllerBase
 {
     [HttpPost]
     [EnableRateLimiting(Policies.Expensive)]

@@ -7,8 +7,18 @@ using VoiceCloning.Domain.Identity;
 
 namespace VoiceCloning.Api.Infrastructure;
 
+public interface ICurrentUser
+{
+    Guid? Id { get; }
+    Task<User?> FindAsync(CancellationToken ct);
+    Task<User> GetAsync(CancellationToken ct);
+    Task<User> GetSignedInAsync(CancellationToken ct);
+    Task SignInAsync(User user);
+    Task SignOutAsync();
+}
+
 /// <summary>The cookie owner, or the key owner on routes that explicitly require API keys.</summary>
-public sealed class CurrentUser(IHttpContextAccessor accessor, AccountService accounts)
+internal sealed class CurrentUser(IHttpContextAccessor accessor, IUserReader users) : ICurrentUser
 {
     private HttpContext Context => accessor.HttpContext ?? throw new InvalidOperationException("No HTTP request.");
 
@@ -16,7 +26,7 @@ public sealed class CurrentUser(IHttpContextAccessor accessor, AccountService ac
         Guid.TryParse(Context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
 
     public async Task<User?> FindAsync(CancellationToken ct) =>
-        Id is { } id ? await accounts.FindAsync(id, ct) : null;
+        Id is { } id ? await users.FindAsync(id, ct) : null;
 
     /// <summary>A valid cookie can outlive its account, for example after guest data has expired.</summary>
     public async Task<User> GetAsync(CancellationToken ct) =>

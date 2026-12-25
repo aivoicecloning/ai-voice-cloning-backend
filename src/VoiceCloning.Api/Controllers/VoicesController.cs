@@ -9,7 +9,7 @@ namespace VoiceCloning.Api.Controllers;
 
 [ApiController]
 [Route("api")]
-public sealed class VoicesController(VoiceService voices, LanguageCatalog languages, CurrentUser currentUser)
+public sealed class VoicesController(VoiceService voices, LanguageCatalog languages, ICurrentUser currentUser)
     : ControllerBase
 {
     private const long MaxUploadBytes = 20 * 1024 * 1024;

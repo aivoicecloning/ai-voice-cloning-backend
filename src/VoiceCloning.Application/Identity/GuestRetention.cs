@@ -9,9 +9,14 @@ public sealed class RetentionOptions
     public int GuestDays { get; init; } = 30;
 }
 
+public interface IGuestRetention
+{
+    Task RunAsync(CancellationToken ct);
+}
+
 /// <summary>Deletes guests and their voice samples after the promised retention period.</summary>
-public sealed class GuestRetention(
-    IUserRepository users, UserDataEraser eraser, IOptions<RetentionOptions> options, TimeProvider clock)
+internal sealed class GuestRetention(
+    IUserRepository users, IUserDataEraser eraser, IOptions<RetentionOptions> options, TimeProvider clock) : IGuestRetention
 {
     private const int BatchSize = 100;
 
