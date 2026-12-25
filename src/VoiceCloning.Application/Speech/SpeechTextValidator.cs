@@ -3,7 +3,7 @@ using VoiceCloning.Application.Common;
 
 namespace VoiceCloning.Application.Speech;
 
-public interface ISpeechTextValidator
+internal interface ISpeechTextValidator
 {
     string ValidateText(string text);
 }

@@ -19,7 +19,8 @@ namespace VoiceCloning.Api.Controllers;
 [EnableRateLimiting(Policies.Read)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class DeveloperLibraryController(
-    ICurrentUser currentUser, ProjectService projects, IRecordingQueries speech, IRecordingManagement management, IVoiceManagement voices) : ControllerBase
+    ICurrentUser currentUser, IProjectService projects, IProjectTextService projectTexts,
+    IProjectVoiceOrdering ordering, IRecordingQueries speech, IRecordingManagement management, IVoiceManagement voices) : ControllerBase
 {
     private Guid Owner => currentUser.Id!.Value;
 
@@ -38,8 +39,8 @@ public sealed class DeveloperLibraryController(
     public async Task<IEnumerable<TextWithRecordingsResponse>> Texts(Guid id, CancellationToken ct, bool all = true)
     {
         var texts = all
-            ? await projects.ListTextsAsync(id, Owner, ct)
-            : await projects.ListWaitingTextsAsync(id, Owner, ct);
+            ? await projectTexts.ListTextsAsync(id, Owner, ct)
+            : await projectTexts.ListWaitingTextsAsync(id, Owner, ct);
         return texts.Select(TextWithRecordingsResponse.From);
     }
 
@@ -64,29 +65,29 @@ public sealed class DeveloperLibraryController(
     [HttpPost("projects/{id:guid}/texts")]
     [Authorize(Policy = Policies.Manage)]
     public async Task<ProjectTextResponse> AddText(Guid id, TextRequest request, CancellationToken ct) =>
-        ProjectTextResponse.From(await projects.AddTextAsync(id, Owner, request.Text, ct));
+        ProjectTextResponse.From(await projectTexts.AddTextAsync(id, Owner, request.Text, ct));
 
     [HttpPut("projects/{id:guid}/texts/{textId:guid}")]
     [Authorize(Policy = Policies.Manage)]
     public async Task<ProjectTextResponse> ChangeText(Guid id, Guid textId, TextRequest request, CancellationToken ct) =>
-        ProjectTextResponse.From(await projects.ChangeTextAsync(id, textId, Owner, request.Text, ct));
+        ProjectTextResponse.From(await projectTexts.ChangeTextAsync(id, textId, Owner, request.Text, ct));
 
     [HttpPut("projects/{id:guid}/texts/{textId:guid}/name")]
     [Authorize(Policy = Policies.Manage)]
     public async Task<ProjectTextResponse> RenameText(
         Guid id, Guid textId, NameRequest request, CancellationToken ct) =>
-        ProjectTextResponse.From(await projects.RenameTextAsync(id, textId, Owner, request.Name, ct));
+        ProjectTextResponse.From(await projectTexts.RenameTextAsync(id, textId, Owner, request.Name, ct));
 
     [HttpPost("projects/{id:guid}/texts/merge")]
     [Authorize(Policy = Policies.Manage)]
     public async Task<ProjectTextResponse> MergeTexts(Guid id, MergeTextsRequest request, CancellationToken ct) =>
-        ProjectTextResponse.From(await projects.MergeTextsAsync(id, Owner, request.TextIds, ct));
+        ProjectTextResponse.From(await projectTexts.MergeTextsAsync(id, Owner, request.TextIds, ct));
 
     [HttpDelete("projects/{id:guid}/texts/{textId:guid}")]
     [Authorize(Policy = Policies.Manage)]
     public async Task<NoContentResult> DeleteText(Guid id, Guid textId, CancellationToken ct)
     {
-        await projects.DeleteTextAsync(id, textId, Owner, ct);
+        await projectTexts.DeleteTextAsync(id, textId, Owner, ct);
         return NoContent();
     }
 
@@ -98,7 +99,7 @@ public sealed class DeveloperLibraryController(
     public async Task<IEnumerable<SpeechResponse>> VoiceTexts(Guid id, VoiceTextsRequest request, CancellationToken ct)
     {
         var command = new VoiceTextsCommand(request.TextIds, request.VoiceId, request.Language, AllowExternal: false, request.Again);
-        return (await projects.VoiceTextsAsync(id, Owner, command, ct)).Select(SpeechResponse.From);
+        return (await ordering.VoiceTextsAsync(id, Owner, command, ct)).Select(SpeechResponse.From);
     }
 
     [HttpPut("speech/{id:guid}/name")]

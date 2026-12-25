@@ -3,7 +3,7 @@ using VoiceCloning.Application.Common;
 
 namespace VoiceCloning.Application.Speech;
 
-public interface ISpeechCapacityPolicy
+internal interface ISpeechCapacityPolicy
 {
     Task RequireFreeSlotAsync(Guid userId, CancellationToken ct);
 }

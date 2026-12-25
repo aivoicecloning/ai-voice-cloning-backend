@@ -29,7 +29,7 @@ public sealed record RecordingInfo(Guid Id, SpeechJobStatus Status, string Langu
 public sealed class DeveloperController(
     ICurrentUser currentUser, ILanguageCatalog languages, IVoiceReader voices, IVoiceManagement management,
     ISpeechOrdering ordering, IRecordingQueries speech, IOptions<SpeechOptions> limits,
-    ProjectService projects, IWalletReader wallet, IVoiceTrainingService trainings, ICurrentApiKey apiKeys) : ControllerBase
+    IProjectService projects, IWalletReader wallet, IVoiceTrainingService trainings, ICurrentApiKey apiKeys) : ControllerBase
 {
     private Guid Owner => currentUser.Id!.Value;
 

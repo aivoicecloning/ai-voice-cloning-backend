@@ -9,7 +9,7 @@ public interface IRecordingManagement
     Task DeleteAsync(Guid jobId, Guid userId, CancellationToken ct);
 }
 
-public interface IProjectRecordings
+internal interface IProjectRecordings
 {
     Task DeleteProjectAsync(Guid projectId, CancellationToken ct);
     Task DeleteTextAsync(Guid textId, CancellationToken ct);

@@ -18,7 +18,7 @@ public interface ISpeechOrdering
     Task<SpeechJob> CreateAsync(Guid userId, CreateSpeechCommand command, CancellationToken ct);
 }
 
-public interface ISpeechSubmission
+internal interface ISpeechSubmission
 {
     Task<SpeechJob> OrderAsync(Guid userId, CreateSpeechCommand command, CancellationToken ct);
 }
