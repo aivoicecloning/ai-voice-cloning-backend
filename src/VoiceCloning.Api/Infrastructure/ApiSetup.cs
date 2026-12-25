@@ -31,7 +31,7 @@ internal static class Policies
     public const string Analytics = "analytics";
 }
 
-internal static class ApiSetup
+public static class ApiSetup
 {
     public static IServiceCollection AddApi(this IServiceCollection services, IConfiguration configuration)
     {

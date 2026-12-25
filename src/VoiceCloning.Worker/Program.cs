@@ -1,16 +1,21 @@
 using VoiceCloning.Application;
 using VoiceCloning.Infrastructure;
-using VoiceCloning.Infrastructure.Messaging;
 using VoiceCloning.Infrastructure.Persistence;
-using VoiceCloning.Worker;
 
-var builder = Host.CreateApplicationBuilder(args);
-builder.Services
-    .AddApplication()
-    .AddInfrastructure(builder.Configuration)
-    .AddHostedService<SpeechJobConsumer>()
-    .AddHostedService<MaintenanceService>();
+namespace VoiceCloning.Worker;
 
-var host = builder.Build();
-await host.Services.WaitForMigrationsAsync();
-await host.RunAsync();
+internal static class Program
+{
+    public static async Task Main(string[] args)
+    {
+        var builder = Host.CreateApplicationBuilder(args);
+        builder.Services
+            .AddApplication()
+            .AddInfrastructure(builder.Configuration)
+            .AddWorker();
+
+        var host = builder.Build();
+        await host.Services.WaitForMigrationsAsync();
+        await host.RunAsync();
+    }
+}

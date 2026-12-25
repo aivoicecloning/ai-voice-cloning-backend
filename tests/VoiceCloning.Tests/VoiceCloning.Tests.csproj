@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\VoiceCloning.Api\VoiceCloning.Api.csproj" />
+    <ProjectReference Include="..\..\src\VoiceCloning.Worker\VoiceCloning.Worker.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Testcontainers.PostgreSql" />
