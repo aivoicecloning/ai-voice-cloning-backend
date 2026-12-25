@@ -505,6 +505,13 @@ public sealed class PaymentTests(PaidApiFactory factory) : IClassFixture<PaidApi
     private static async Task<string> StateAsync(ApiClient client, string order) =>
         (await ApiClient.ReadAsync(await client.Http.GetAsync($"api/billing/orders/{order}")))["state"]!.GetValue<string>();
 
+    [Fact]
+    public async Task Authenticated_but_invalid_notifications_are_distinct_from_ignored_events()
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, await SendAsync("subscription.canceled", new { }));
+        Assert.Equal(HttpStatusCode.NoContent, await SendAsync("unknown", new { }));
+    }
+
     private async Task<HttpStatusCode> NotifyAsync(
         string type, string order, string user, string package = "payg", bool isFull = false, decimal? totalRefunded = null,
         string secret = PaidApiFactory.SigningSecret, DateTimeOffset? at = null) =>
