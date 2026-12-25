@@ -23,6 +23,10 @@ dotnet build VoiceCloning.slnx -c Release --no-restore
 dotnet test VoiceCloning.slnx -c Release --no-build
 ```
 
+`WorkerTests` submits an order to the API while the consumer is offline, then starts an independent worker host
+with the same database, queue and file storage. The test verifies that the API can serve the audio generated
+by the worker's local stub gateway.
+
 For HTTP changes, compare the development host's `/openapi/v1.json` with the baseline as JSON.
 Check key and session authorization separately, including constraints on reads, creation and cancellation.
 For persistence changes, run the concurrency, recovery, payment, quota and migration tests against real containers.
