@@ -11,7 +11,7 @@ namespace VoiceCloning.Api.Controllers;
 
 [Tags("DeveloperLibrary")]
 public sealed class DeveloperLibraryController(
-    ICurrentApiKey apiKeys, IRecordingQueries speech, IRecordingManagement management, IVoiceManagement voices)
+    ICurrentApiKey apiKeys, IRecordingQueries speech, IRecordingManagement management)
     : DeveloperEndpoint(apiKeys)
 {
     [HttpGet("speech")]
@@ -39,7 +39,7 @@ public sealed class DeveloperLibraryController(
 
     [HttpDelete("voices/{id:guid}")]
     [Authorize(Policy = Policies.Manage)]
-    public async Task<NoContentResult> DeleteVoice(Guid id, CancellationToken ct)
+    public async Task<NoContentResult> DeleteVoice(Guid id, [FromServices] IVoiceDeletion voices, CancellationToken ct)
     {
         await voices.DeleteAsync(id, Owner, ct);
         return NoContent();

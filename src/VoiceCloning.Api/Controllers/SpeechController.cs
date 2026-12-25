@@ -9,11 +9,13 @@ namespace VoiceCloning.Api.Controllers;
 
 [ApiController]
 [Route("api/speech")]
-public sealed class SpeechController(ISpeechOrdering ordering, IRecordingQueries speech, IRecordingManagement management, ICurrentUser currentUser) : ControllerBase
+public sealed class SpeechController(
+    IRecordingQueries speech, IRecordingManagement management, ICurrentUser currentUser) : ControllerBase
 {
     [HttpPost]
     [EnableRateLimiting(Policies.Expensive)]
-    public async Task<AcceptedAtActionResult> Create(CreateSpeechRequest request, CancellationToken ct)
+    public async Task<AcceptedAtActionResult> Create(
+        CreateSpeechRequest request, [FromServices] ISpeechOrdering ordering, CancellationToken ct)
     {
         var user = await currentUser.GetSignedInAsync(ct);
         var job = await ordering.CreateAsync(

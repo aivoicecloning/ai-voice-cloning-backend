@@ -10,20 +10,15 @@ namespace VoiceCloning.Application.Voices;
 public sealed record CreateVoiceCommand(
     Guid UserId, string Name, string Language, Stream Recording, string? Transcript, bool ConsentConfirmed);
 
-public interface IVoiceManagement
+public interface IVoiceCreator
 {
     Task<Voice> CreateAsync(CreateVoiceCommand command, CancellationToken ct);
-    Task DeleteAsync(Guid voiceId, Guid userId, CancellationToken ct);
 }
 
-public interface IVoiceCleanup
-{
-    Task DeleteAllAsync(Guid userId, CancellationToken ct);
-}
-
-internal sealed class VoiceService(
+internal sealed class VoiceCreator(
     IVoiceRepository voices, IFileStorage files, IAudioNormalizer normalizer, ILanguageCatalog languages,
-    IPlanService plans, ITrainingCleanup trainings, IUnitOfWork unitOfWork, IOptions<VoiceOptions> options, TimeProvider clock, ILogger<VoiceService> logger) : IVoiceManagement, IVoiceCleanup
+    IPlanService plans, IUnitOfWork unitOfWork, IOptions<VoiceOptions> options, TimeProvider clock,
+    ILogger<VoiceCreator> logger) : IVoiceCreator
 {
     private const int MaxNameLength = 60;
     private const int MaxTranscriptLength = 1000;
@@ -52,33 +47,6 @@ internal sealed class VoiceService(
         logger.LogInformation(
             "Voice {VoiceId} created by {UserId}, sample {Seconds:F1}s", id, command.UserId, audio.Duration.TotalSeconds);
         return voice;
-    }
-
-    public async Task DeleteAsync(Guid voiceId, Guid userId, CancellationToken ct)
-    {
-        var voice = await voices.FindAsync(voiceId, ct);
-        if (voice is null || voice.OwnerId != userId)
-        {
-            throw AppException.NotFound("Voice");
-        }
-
-        await DeleteAsync(voice, ct);
-    }
-
-    public async Task DeleteAllAsync(Guid userId, CancellationToken ct)
-    {
-        foreach (var voice in await voices.ListOwnedAsync(userId, ct))
-        {
-            await DeleteAsync(voice, ct);
-        }
-    }
-
-    private async Task DeleteAsync(Voice voice, CancellationToken ct)
-    {
-        await trainings.DeleteAllAsync(voice, ct);
-        await files.DeleteAsync(voice.SampleKey, ct);
-        voices.Remove(voice);
-        await unitOfWork.SaveChangesAsync(ct);
     }
 
     private async Task ValidateAsync(

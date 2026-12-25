@@ -17,13 +17,14 @@ public sealed record RecordingInfo(Guid Id, SpeechJobStatus Status, string Langu
 
 [Tags("Developer")]
 public sealed class DeveloperSpeechController(
-    ICurrentApiKey apiKeys, ISpeechOrdering ordering, IRecordingQueries speech)
+    ICurrentApiKey apiKeys, IRecordingQueries speech)
     : DeveloperEndpoint(apiKeys)
 {
     [HttpPost("speech")]
     [Authorize(Policy = Policies.Create)]
     [EnableRateLimiting(Policies.Expensive)]
-    public async Task<AcceptedAtActionResult> CreateSpeech(SpeechOrder order, CancellationToken ct)
+    public async Task<AcceptedAtActionResult> CreateSpeech(
+        SpeechOrder order, [FromServices] ISpeechOrdering ordering, CancellationToken ct)
     {
         var job = await ordering.CreateAsync(Owner, new CreateSpeechCommand(
             order.VoiceId, order.Text, order.Language, AllowExternal: false, order.ProjectId, order.TextId), ct);

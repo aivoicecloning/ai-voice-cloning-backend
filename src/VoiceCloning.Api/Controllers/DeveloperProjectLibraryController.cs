@@ -10,7 +10,7 @@ namespace VoiceCloning.Api.Controllers;
 
 [Tags("DeveloperLibrary")]
 public sealed class DeveloperProjectLibraryController(
-    ICurrentApiKey apiKeys, IProjectTextService projectTexts, IProjectVoiceOrdering ordering)
+    ICurrentApiKey apiKeys, IProjectTextService projectTexts)
     : DeveloperEndpoint(apiKeys)
 {
     [HttpGet("projects/{id:guid}/texts")]
@@ -57,7 +57,8 @@ public sealed class DeveloperProjectLibraryController(
     [Authorize(Policy = Policies.Create)]
     [Authorize(Policy = Policies.Library)]
     [EnableRateLimiting(Policies.Expensive)]
-    public async Task<IEnumerable<SpeechResponse>> VoiceTexts(Guid id, VoiceTextsRequest request, CancellationToken ct)
+    public async Task<IEnumerable<SpeechResponse>> VoiceTexts(
+        Guid id, VoiceTextsRequest request, [FromServices] IProjectVoiceOrdering ordering, CancellationToken ct)
     {
         var command = new VoiceTextsCommand(request.TextIds, request.VoiceId, request.Language, AllowExternal: false, request.Again);
         return (await ordering.VoiceTextsAsync(id, Owner, command, ct)).Select(SpeechResponse.From);

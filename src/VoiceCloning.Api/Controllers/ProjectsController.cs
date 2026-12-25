@@ -8,8 +8,8 @@ namespace VoiceCloning.Api.Controllers;
 
 [ApiController]
 [Route("api/projects")]
-public sealed class ProjectsController(IProjectService projects, IProjectTextService projectTexts,
-    IProjectVoiceOrdering ordering, ICurrentUser currentUser) : ControllerBase
+public sealed class ProjectsController(
+    IProjectService projects, IProjectTextService projectTexts, ICurrentUser currentUser) : ControllerBase
 {
     /// <summary>Empty for visitors who have not signed in.</summary>
     [HttpGet]
@@ -78,7 +78,7 @@ public sealed class ProjectsController(IProjectService projects, IProjectTextSer
     [HttpPost("{id:guid}/texts/voice")]
     [EnableRateLimiting(Policies.Expensive)]
     public async Task<IEnumerable<SpeechResponse>> VoiceTexts(
-        Guid id, VoiceTextsRequest request, CancellationToken ct)
+        Guid id, VoiceTextsRequest request, [FromServices] IProjectVoiceOrdering ordering, CancellationToken ct)
     {
         var user = await currentUser.GetSignedInAsync(ct);
         var command = new VoiceTextsCommand(

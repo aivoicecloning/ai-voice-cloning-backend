@@ -18,16 +18,11 @@ public interface IVoiceTrainingService
     Task CancelAsync(Guid voiceId, Guid userId, CancellationToken ct);
 }
 
-public interface ITrainingCleanup
-{
-    Task DeleteAllAsync(Voice voice, CancellationToken ct);
-}
-
 /// <summary>What a person does with the training of a voice. The work itself goes on in <see cref="VoiceTrainingPass"/>.</summary>
 internal sealed class VoiceTrainingService(
     IVoiceRepository voices, IVoiceTrainingRepository trainings, ITrainingFiles files, ITrainingGateway gateway,
-    IPlanService plans, IUnitOfWork unitOfWork, TimeProvider clock, ICurrentApiKey apiKeys, IWebhookEventWriter webhooks,
-    ILogger<VoiceTrainingService> logger) : IVoiceTrainingService, ITrainingCleanup
+    IPlanService plans, TimeProvider clock, ICurrentApiKey apiKeys, ITrainingCleanup cleanup,
+    ILogger<VoiceTrainingService> logger) : IVoiceTrainingService
 {
     private static readonly TimeSpan Period = TimeSpan.FromDays(30);
 
@@ -106,41 +101,7 @@ internal sealed class VoiceTrainingService(
             throw AppException.NotFound("Training");
         }
 
-        await StopAsync(training, ct);
-    }
-
-    /// <summary>Before a voice is deleted. A recording of a person must not stay behind.</summary>
-    public async Task DeleteAllAsync(Voice voice, CancellationToken ct)
-    {
-        foreach (var training in await trainings.ListAsync(voice.Id, ct))
-        {
-            if (!training.IsFinished)
-            {
-                await StopAsync(training, ct);
-            }
-
-            await files.DeleteAsync(training.AdapterKey, ct);
-            trainings.Remove(training);
-        }
-    }
-
-    private async Task StopAsync(VoiceTraining training, CancellationToken ct)
-    {
-        if (training.ExternalId is { } externalId)
-        {
-            await gateway.CancelTrainingAsync(externalId, ct);
-        }
-
-        training.Cancel(clock.GetUtcNow());
-        await webhooks.NotifyAsync(training.ApiKeyId, training.UserId, WebhookEvents.VoiceTrainingCancelled, new
-        {
-            trainingId = training.Id,
-            voiceId = training.VoiceId,
-            status = "cancelled",
-        }, ct);
-        await unitOfWork.SaveChangesAsync(ct);
-        await files.DeleteAsync(training.RecordingKey, ct);
-        await files.DeleteAsync(training.ResultKey, ct);
+        await cleanup.StopAsync(training, ct);
     }
 
     private async Task DeleteUploadQuietlyAsync(VoiceTraining training)

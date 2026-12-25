@@ -11,7 +11,7 @@ namespace VoiceCloning.Api.Controllers;
 
 [Tags("Developer")]
 public sealed class DeveloperVoicesController(
-    ICurrentApiKey apiKeys, ILanguageCatalog languages, IVoiceReader voices, IVoiceManagement management)
+    ICurrentApiKey apiKeys, ILanguageCatalog languages, IVoiceReader voices)
     : DeveloperEndpoint(apiKeys)
 {
     [HttpGet("languages")]
@@ -25,9 +25,10 @@ public sealed class DeveloperVoicesController(
     [Authorize(Policy = Policies.Create)]
     [RequestSizeLimit(UploadLimits.VoiceSample)]
     [EnableRateLimiting(Policies.Expensive)]
-    public async Task<VoiceResponse> CreateVoice([FromForm] CreateVoiceRequest request, CancellationToken ct)
+    public async Task<VoiceResponse> CreateVoice(
+        [FromForm] CreateVoiceRequest request, [FromServices] IVoiceCreator creator, CancellationToken ct)
     {
         await using var recording = request.Recording.OpenReadStream();
-        return VoiceResponse.From(await management.CreateAsync(request.ToCommand(Owner, recording), ct));
+        return VoiceResponse.From(await creator.CreateAsync(request.ToCommand(Owner, recording), ct));
     }
 }
