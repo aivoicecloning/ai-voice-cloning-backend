@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using VoiceCloning.Application.Analytics;
 using VoiceCloning.Application.Billing;
 using VoiceCloning.Application.Speech;
 using VoiceCloning.Application.Support;
@@ -9,7 +10,8 @@ namespace VoiceCloning.Application.Identity;
 /// <summary>Removes a person's voices, recordings and account. Voice samples are biometric data, so files go first.</summary>
 public sealed class UserDataEraser(
     VoiceService voices, SpeechService speech, ProjectService projects, IWalletRepository wallets,
-    SubscriptionService subscriptions, SupportService support, IUserRepository users, ILogger<UserDataEraser> logger)
+    SubscriptionService subscriptions, SupportService support, IUserRepository users, IAnalyticsRepository analytics,
+    ILogger<UserDataEraser> logger)
 {
     public async Task EraseAsync(Guid userId, CancellationToken ct)
     {
@@ -20,6 +22,7 @@ public sealed class UserDataEraser(
         await voices.DeleteAllAsync(userId, ct);
         await support.DeleteAllAsync(userId, ct);
         await wallets.DeleteAsync(userId, ct);
+        await analytics.DeleteAllForUserAsync(userId, ct);
         await users.DeleteAsync(userId, ct);
         logger.LogInformation("Erased all data of user {UserId}", userId);
     }

@@ -8,12 +8,13 @@ internal sealed class AnalyticsRepository(AppDbContext db) : IAnalyticsRepositor
 {
     private const string PageView = "page_view";
     private const int TopCount = 20;
+    private const int RowCount = 100;
 
     public void Add(AnalyticsEvent analyticsEvent) => db.AnalyticsEvents.Add(analyticsEvent);
 
-    public async Task<AnalyticsSummary> SummarizeAsync(DateTimeOffset from, CancellationToken ct)
+    public async Task<AnalyticsSummary> SummarizeAsync(AnalyticsPeriod period, CancellationToken ct)
     {
-        var events = db.AnalyticsEvents.Where(e => e.CreatedAt >= from);
+        var events = InPeriod(period);
         var pageViews = events.Where(e => e.Name == PageView);
 
         var days = await pageViews
@@ -29,14 +30,122 @@ internal sealed class AnalyticsRepository(AppDbContext db) : IAnalyticsRepositor
             await CountAsync(pageViews.Where(e => e.ReferrerHost != null).Select(e => e.ReferrerHost!), ct));
     }
 
-    private static async Task<IReadOnlyList<NamedCount>> CountAsync(IQueryable<string> values, CancellationToken ct)
+    public async Task<AnalyticsUsersSummary> SummarizeUsersAsync(
+        AnalyticsPeriod period, AnalyticsUsersFilter filter, CancellationToken ct)
     {
-        var counts = await values
+        var all = InPeriod(period);
+        var countries = await CountAsync(all.Where(e => e.Country != null).Select(e => e.Country!), null, ct);
+        var candidates = ApplyFilters(all, filter);
+        var tools = await CountAsync(candidates.Where(e => AnalyticsTools.Names.Contains(e.Name)).Select(e => e.Name), ct);
+        var filtered = candidates;
+        if (filter.Tool is { } tool)
+        {
+            var actorsWithTool = candidates
+                .Where(e => e.Name == tool)
+                .Select(e => e.UserId ?? e.VisitorId)
+                .Distinct();
+            filtered = candidates.Where(e => actorsWithTool.Contains(e.UserId ?? e.VisitorId));
+        }
+
+        var total = await filtered
+            .Select(e => new { ActorId = e.UserId ?? e.VisitorId, e.IpAddress, e.Country })
+            .Distinct()
+            .CountAsync(ct);
+
+        var groups = filtered.GroupBy(e => new
+        {
+            ActorId = e.UserId ?? e.VisitorId,
+            e.IpAddress,
+            e.Country,
+        });
+        var rows = await groups
+            .Select(g => new
+            {
+                g.Key.ActorId,
+                Email = g.Max(e => e.Email),
+                g.Key.IpAddress,
+                g.Key.Country,
+                PageViews = g.Count(e => e.Name == PageView),
+                Events = g.Count(e => e.Name != PageView),
+                FirstSeen = g.Min(e => e.CreatedAt),
+                LastSeen = g.Max(e => e.CreatedAt),
+            })
+            .OrderByDescending(row => row.LastSeen)
+            .Take(RowCount)
+            .ToListAsync(ct);
+
+        var actorIds = rows.Select(row => row.ActorId).ToArray();
+        var toolCounts = await filtered
+            .Where(e => AnalyticsTools.Names.Contains(e.Name) && actorIds.Contains(e.UserId ?? e.VisitorId))
+            .GroupBy(e => new
+            {
+                ActorId = e.UserId ?? e.VisitorId,
+                e.IpAddress,
+                e.Country,
+                e.Name,
+            })
+            .Select(g => new
+            {
+                g.Key.ActorId,
+                g.Key.IpAddress,
+                g.Key.Country,
+                g.Key.Name,
+                Count = g.Count(),
+            })
+            .ToListAsync(ct);
+
+        var countsByRow = toolCounts.ToLookup(
+            count => (count.ActorId, count.IpAddress, count.Country),
+            count => new NamedCount(count.Name, count.Count));
+        var result = rows.Select(row => new AnalyticsUserRow(
+            row.ActorId, row.Email, row.IpAddress, row.Country, row.PageViews, row.Events,
+            [.. countsByRow[(row.ActorId, row.IpAddress, row.Country)]
+                .OrderByDescending(count => count.Count)
+                .ThenBy(count => count.Name)],
+            row.FirstSeen, row.LastSeen)).ToList();
+        return new AnalyticsUsersSummary(result, total, countries, tools);
+    }
+
+    public async Task DeleteAllForUserAsync(Guid userId, CancellationToken ct) =>
+        await db.AnalyticsEvents.Where(e => e.UserId == userId).ExecuteDeleteAsync(ct);
+
+    private IQueryable<AnalyticsEvent> InPeriod(AnalyticsPeriod period) =>
+        db.AnalyticsEvents.Where(e => e.CreatedAt >= period.From && e.CreatedAt < period.ToExclusive);
+
+    private static IQueryable<AnalyticsEvent> ApplyFilters(IQueryable<AnalyticsEvent> events, AnalyticsUsersFilter filter)
+    {
+        if (filter.User is { } user)
+        {
+            var pattern = LikeContains(user);
+            events = Guid.TryParse(user, out var id)
+                ? events.Where(e => e.UserId == id || e.VisitorId == id
+                    || (e.Email != null && EF.Functions.ILike(e.Email, pattern)))
+                : events.Where(e => e.Email != null && EF.Functions.ILike(e.Email, pattern));
+        }
+
+        if (filter.Ip is { } ip)
+        {
+            var pattern = LikeContains(ip);
+            events = events.Where(e => e.IpAddress != null && EF.Functions.ILike(e.IpAddress, pattern));
+        }
+
+        if (filter.Country is { } country) events = events.Where(e => e.Country == country);
+        return events;
+    }
+
+    private static string LikeContains(string value) =>
+        $"%{value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+
+    private static Task<IReadOnlyList<NamedCount>> CountAsync(IQueryable<string> values, CancellationToken ct) =>
+        CountAsync(values, TopCount, ct);
+
+    private static async Task<IReadOnlyList<NamedCount>> CountAsync(IQueryable<string> values, int? limit, CancellationToken ct)
+    {
+        var grouped = values
             .GroupBy(value => value)
             .Select(g => new { Name = g.Key, Count = g.Count() })
-            .OrderByDescending(g => g.Count)
-            .Take(TopCount)
-            .ToListAsync(ct);
+            .OrderByDescending(g => g.Count);
+        var counts = await (limit is { } top ? grouped.Take(top) : grouped).ToListAsync(ct);
         return [.. counts.Select(c => new NamedCount(c.Name, c.Count))];
     }
 }
