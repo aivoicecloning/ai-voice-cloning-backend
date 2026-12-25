@@ -42,13 +42,13 @@ Worker ──────┘
 | Layer | Contents |
 |---|---|
 | `Domain` | Entities and their rules, no dependencies |
-| `Application` | Use cases, and interfaces for everything external |
+| `Application` | Use cases, their contracts and ports for external systems |
 | `Infrastructure` | PostgreSQL, RabbitMQ, files, ffmpeg, Google, Telegram, voice gateway client |
 | `Api`, `Worker` | Entry points: HTTP controllers and the queue consumer |
 
-Every layer is divided into the same modules: `Identity`, `Voices`, `Speech`, `Billing`, `Analytics`. A module has its
-own database schema, refers to other modules only by identifier, and has no foreign keys to them, so it can be moved to a
-separate service.
+The [architecture guide](docs/architecture.md) describes the module boundaries and shared transactions.
+The API and worker compose the same [service registrations](docs/dependency-injection.md).
+Each request, queue delivery and maintenance pass has its own scope.
 
 ## Accounts
 
@@ -113,7 +113,7 @@ Set through environment variables, `__` separates the levels.
 dotnet test
 ```
 
-Docker and ffmpeg are required: the tests run against real PostgreSQL and RabbitMQ.
+The integration tests use Docker and ffmpeg. See [testing](docs/testing.md) for fast local checks and the full suite.
 
 ## Licence
 
