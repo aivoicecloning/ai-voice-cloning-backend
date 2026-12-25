@@ -50,34 +50,36 @@ internal sealed class PaymentNotificationReader(IOptions<PaymentGatewayOptions> 
     {
         var message = JsonSerializer.Deserialize<Message>(body, JsonSerializerOptions.Web)
             ?? throw new JsonException("Missing notification.");
-        OrderRefund? refund;
-        switch (message.Type)
+        var data = message.Data;
+        if (message.Type == "subscription.canceled")
         {
-            case "payment.succeeded":
-                refund = null;
-                break;
-            case "payment.refunded":
-                refund = new OrderRefund(message.Id, message.Data.IsFull ? null : message.Data.TotalRefunded);
-                break;
-            case "payment.disputed":
-                // The bank has already taken the money.
-                refund = new OrderRefund(message.Id, null);
-                break;
-            case "subscription.canceled":
-                return new CancellationNotification(message.Data.SubscriptionId ?? throw new JsonException("No subscription."));
-            default:
-                return null;
+            return new CancellationNotification(data?.SubscriptionId ?? throw new JsonException("No subscription."));
         }
 
-        var data = message.Data;
+        if (message.Type is not ("payment.succeeded" or "payment.refunded" or "payment.disputed"))
+        {
+            return null;
+        }
+
+        if (data?.Reference is not { } reference)
+        {
+            throw new JsonException("No reference.");
+        }
+
+        OrderRefund? refund = message.Type switch
+        {
+            "payment.refunded" => new OrderRefund(message.Id, data.IsFull ? null : data.TotalRefunded),
+            "payment.disputed" => new OrderRefund(message.Id, null),
+            _ => null,
+        };
         var subscription = data is { SubscriptionId: { } id, PaymentId: { } paymentId }
             ? new PaidSubscription(id, paymentId, data.PaidAt, data.PeriodEnd)
             : null;
         return new PaymentNotification(
-            data.Reference ?? throw new JsonException("No reference."), data.ExternalUserId, data.PlanCode ?? "", refund, subscription);
+            reference, data.ExternalUserId, data.PlanCode ?? "", refund, subscription);
     }
 
-    private sealed record Message(Guid Id, string Type, MessageData Data);
+    private sealed record Message(Guid Id, string Type, MessageData? Data);
 
     private sealed record MessageData(
         Guid? Reference, Guid ExternalUserId, string? PlanCode, bool IsFull, decimal? TotalRefunded, Guid? SubscriptionId,

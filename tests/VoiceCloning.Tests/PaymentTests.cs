@@ -509,6 +509,7 @@ public sealed class PaymentTests(PaidApiFactory factory) : IClassFixture<PaidApi
     public async Task Authenticated_but_invalid_notifications_are_distinct_from_ignored_events()
     {
         Assert.Equal(HttpStatusCode.BadRequest, await SendAsync("subscription.canceled", new { }));
+        Assert.Equal(HttpStatusCode.BadRequest, await SendAsync("payment.succeeded", null));
         Assert.Equal(HttpStatusCode.NoContent, await SendAsync("unknown", new { }));
     }
 
@@ -518,7 +519,7 @@ public sealed class PaymentTests(PaidApiFactory factory) : IClassFixture<PaidApi
         await SendAsync(type, new { externalUserId = user, reference = order, planCode = package, isFull, totalRefunded }, secret, at);
 
     private async Task<HttpStatusCode> SendAsync(
-        string type, object data, string secret = PaidApiFactory.SigningSecret, DateTimeOffset? at = null)
+        string type, object? data, string secret = PaidApiFactory.SigningSecret, DateTimeOffset? at = null)
     {
         var body = JsonSerializer.Serialize(new { id = Guid.NewGuid(), type, data });
         var timestamp = (at ?? DateTimeOffset.UtcNow).ToUnixTimeSeconds().ToString();
