@@ -13,8 +13,7 @@ internal interface ISpeechJobFactory
 
 internal sealed class SpeechJobFactory(
     ISpeechJobRepository jobs, IProjectRepository projects, IProjectTextRepository texts, IVoiceReader voices,
-    ILanguageCatalog languages,
-    ISpeechTextValidator validator, ICurrentApiKey apiKeys, TimeProvider clock) : ISpeechJobFactory
+    ILanguageCatalog languages, ISpeechTextValidator validator, ICurrentApiKey apiKeys, TimeProvider clock) : ISpeechJobFactory
 {
     public async Task<SpeechJob> PrepareAsync(Guid userId, CreateSpeechCommand command, CancellationToken ct)
     {

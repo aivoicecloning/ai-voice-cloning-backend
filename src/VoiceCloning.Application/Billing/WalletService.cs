@@ -27,7 +27,8 @@ public interface ISpeechBilling
 }
 
 /// <summary>One token pays for one character of text.</summary>
-internal sealed class WalletService(IWalletRepository wallets, IOptions<BillingOptions> options, TimeProvider clock) : IWalletReader, ISignUpBonus, IPurchaseBilling, ISpeechBilling
+internal sealed class WalletService(IWalletRepository wallets, IOptions<BillingOptions> options, TimeProvider clock)
+    : IWalletReader, ISignUpBonus, IPurchaseBilling, ISpeechBilling
 {
     public Task<int> GetBalanceAsync(Guid userId, CancellationToken ct) => wallets.GetBalanceAsync(userId, ct);
 

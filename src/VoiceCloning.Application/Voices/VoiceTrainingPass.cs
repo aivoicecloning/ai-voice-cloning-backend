@@ -15,7 +15,8 @@ public interface IVoiceTrainingPass : IBackgroundPass;
 /// </summary>
 internal sealed class VoiceTrainingPass(
     IVoiceTrainingRepository trainings, IVoiceRepository voices, ITrainingFiles files, ITrainingGateway gateway,
-    IWebhookEventWriter webhooks, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<VoiceTrainingPass> logger) : IVoiceTrainingPass
+    IWebhookEventWriter webhooks, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<VoiceTrainingPass> logger)
+    : IVoiceTrainingPass
 {
     private const string FailedCode = "training_failed";
 

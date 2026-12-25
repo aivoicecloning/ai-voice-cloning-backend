@@ -16,7 +16,8 @@ public interface ISupportNotifier : IBackgroundPass;
 
 /// <summary>Tells the support by email about new messages. What could not be sent is sent on the next pass.</summary>
 internal sealed class SupportNotifier(
-    ISupportRepository messages, ISupportMailer mailer, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<SupportNotifier> logger) : ISupportNotifier
+    ISupportRepository messages, ISupportMailer mailer, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<SupportNotifier> logger)
+    : ISupportNotifier
 {
     private const int BatchSize = 20;
 

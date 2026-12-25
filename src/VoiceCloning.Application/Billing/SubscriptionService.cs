@@ -28,7 +28,8 @@ public interface ISubscriptionPayments
 }
 
 internal sealed class SubscriptionService(
-    ISubscriptionRepository subscriptions, IPaymentProvider payments, TimeProvider clock, ILogger<SubscriptionService> logger) : ISubscriptionReader, ISubscriptionCancellation, ISubscriptionPayments
+    ISubscriptionRepository subscriptions, IPaymentProvider payments, TimeProvider clock, ILogger<SubscriptionService> logger)
+    : ISubscriptionReader, ISubscriptionCancellation, ISubscriptionPayments
 {
     /// <summary>The one that is going to be paid again, otherwise the one that works longer.</summary>
     public async Task<SubscriptionView?> FindAsync(Guid userId, CancellationToken ct)

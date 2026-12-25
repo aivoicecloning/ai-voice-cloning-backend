@@ -14,6 +14,7 @@ public interface IRecordingRepository
 
     /// <summary>Together with their texts. Those of other people are left out.</summary>
     Task<IReadOnlyList<SpeechJob>> ListAsync(Guid userId, IReadOnlyCollection<Guid> ids, CancellationToken ct);
+
     /// <summary>The recordings of a project without their words, oldest first.</summary>
     Task<IReadOnlyList<SpeechJobSummary>> ListSummariesAsync(Guid projectId, CancellationToken ct);
 }

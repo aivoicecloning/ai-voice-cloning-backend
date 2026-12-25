@@ -50,7 +50,8 @@ public sealed class SpeechOrderingTests
             Command.VoiceId, "Test", "en", 1, false, Command.Text.Length, DateTimeOffset.UnixEpoch, Guid.NewGuid());
 
         public Task<SpeechJob> CreateAsync() =>
-            new SpeechOrdering(this, this, this, this, this, this, NullLogger<SpeechOrdering>.Instance)
+            new SpeechOrdering(factory: this, capacity: this, wallet: this, jobs: this, publisher: this,
+                unitOfWork: this, logger: NullLogger<SpeechOrdering>.Instance)
                 .CreateAsync(Job.UserId, Command, default);
 
         public Task RequireFreeSlotAsync(Guid userId, CancellationToken ct)

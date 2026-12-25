@@ -40,7 +40,8 @@ public interface IPlanService
 /// Limits stop only something new from being added. What was made with a better plan stays when the plan is over.
 /// </summary>
 internal sealed class PlanService(
-    ISubscriptionRepository subscriptions, IPaymentOrderRepository orders, IOptions<BillingOptions> options, TimeProvider clock) : IPlanService
+    ISubscriptionRepository subscriptions, IPaymentOrderRepository orders, IOptions<BillingOptions> options, TimeProvider clock)
+    : IPlanService
 {
     /// <summary>The best of everything that is paid. A single purchase counts for ever, unless it was refunded.</summary>
     public async Task<PlanLimits> GetLimitsAsync(Guid userId, CancellationToken ct)

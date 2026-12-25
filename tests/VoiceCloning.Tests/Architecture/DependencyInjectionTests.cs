@@ -1,4 +1,3 @@
-using VoiceCloning.Application.Gateway;
 using System.Reflection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc;
@@ -6,11 +5,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using VoiceCloning.Api.Infrastructure;
-using VoiceCloning.Application;
 using VoiceCloning.Application.Common;
+using VoiceCloning.Application.Gateway;
 using VoiceCloning.Application.Identity;
-using VoiceCloning.Infrastructure;
+using VoiceCloning.Application;
 using VoiceCloning.Infrastructure.Persistence;
+using VoiceCloning.Infrastructure;
 using VoiceCloning.Worker;
 
 namespace VoiceCloning.Tests.Architecture;

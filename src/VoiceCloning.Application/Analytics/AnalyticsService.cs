@@ -58,7 +58,8 @@ public interface IAnalyticsQueries
         int days, DateOnly? from, DateOnly? to, AnalyticsUsersFilter filter, CancellationToken ct);
 }
 
-internal sealed partial class AnalyticsService(IAnalyticsRepository events, IUnitOfWork unitOfWork, TimeProvider clock) : IAnalyticsTracker, IAnalyticsQueries
+internal sealed partial class AnalyticsService(IAnalyticsRepository events, IUnitOfWork unitOfWork, TimeProvider clock)
+    : IAnalyticsTracker, IAnalyticsQueries
 {
     public async Task TrackAsync(TrackEventCommand command, CancellationToken ct)
     {

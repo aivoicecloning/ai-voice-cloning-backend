@@ -38,7 +38,8 @@ public interface ISupportCleanup
 }
 
 internal sealed class SupportService(
-    ISupportRepository messages, IFileStorage files, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<SupportService> logger) : ISupportService, ISupportCleanup
+    ISupportRepository messages, IFileStorage files, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<SupportService> logger)
+    : ISupportService, ISupportCleanup
 {
     private const int MaxSubjectLength = 150;
     private const int MaxTextLength = 5000;

@@ -39,7 +39,7 @@ public sealed class ApplicationTests
     {
         var clock = new Clock();
         var gateway = new Capabilities();
-        var catalog = new LanguageCatalog(gateway, clock);
+        using var catalog = new LanguageCatalog(gateway, clock);
         var requests = Enumerable.Range(0, 10).Select(_ => catalog.GetAsync(default)).ToArray();
         gateway.Result.SetResult(new GatewayCapabilities(["en"], ["en"]));
         var results = await Task.WhenAll(requests).WaitAsync(TimeSpan.FromSeconds(5));

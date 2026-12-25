@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Mono.Cecil;
 using VoiceCloning.Api.Infrastructure;
-using VoiceCloning.Application;
 using VoiceCloning.Application.Common;
+using VoiceCloning.Application;
 using VoiceCloning.Domain.Speech;
 using VoiceCloning.Infrastructure.Persistence;
 
@@ -89,7 +89,8 @@ public sealed class BoundaryTests
     public void Implementations_and_service_location_stay_in_composition_code()
     {
         var implementations = Services().Select(t => t.FullName).ToHashSet();
-        foreach (var assembly in new[] { ApplicationAssembly, ApiAssembly, InfrastructureAssembly, typeof(Worker.DependencyInjection).Assembly })
+        Assembly[] layers = [ApplicationAssembly, ApiAssembly, InfrastructureAssembly, typeof(Worker.DependencyInjection).Assembly];
+        foreach (var assembly in layers)
         {
             using var module = ModuleDefinition.ReadModule(assembly.Location);
             // Include the compiler-generated state machines holding the bodies of async methods.
@@ -99,8 +100,9 @@ public sealed class BoundaryTests
                 while (owner.DeclaringType != null) owner = owner.DeclaringType;
                 if (owner.Name.EndsWith("DependencyInjection", StringComparison.Ordinal)) continue;
                 var controller = owner.Namespace.StartsWith("VoiceCloning.Api.Controllers", StringComparison.Ordinal);
-                foreach (var method in type.Methods.Where(m => m.HasBody))
-                foreach (var call in method.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>())
+                var calls = type.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
+                    .Select(i => i.Operand).OfType<MethodReference>();
+                foreach (var call in calls)
                 {
                     var target = call.DeclaringType;
                     Assert.False(owner.FullName != target.FullName && implementations.Contains(target.FullName), $"{owner} calls {call}");
