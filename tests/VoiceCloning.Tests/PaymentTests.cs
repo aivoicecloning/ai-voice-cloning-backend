@@ -381,12 +381,12 @@ public sealed class PaymentTests(PaidApiFactory factory) : IClassFixture<PaidApi
             using var own = factory.Services.CreateScope();
             Assert.Equal(
                 LedgerResult.Applied,
-                await own.ServiceProvider.GetRequiredService<WalletService>().ChargeAsync(
+                await own.ServiceProvider.GetRequiredService<ISpeechBilling>().ChargeAsync(
                     Guid.Parse(user), Guid.NewGuid(), 80_000, null, default));
         }));
 
         Assert.Equal(SignUpBonus + MonthlyTokens - 640_000, await client.GetBalanceAsync());
-        var wallet = scope.ServiceProvider.GetRequiredService<WalletService>();
+        var wallet = scope.ServiceProvider.GetRequiredService<ISpeechBilling>();
         var job = Guid.NewGuid();
         // 60,000 of the subscription and 1,000 of the bonus, and back.
         Assert.Equal(LedgerResult.Applied, await wallet.ChargeAsync(Guid.Parse(user), job, 61_000, null, default));

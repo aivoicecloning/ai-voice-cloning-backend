@@ -12,7 +12,7 @@ public sealed record CreateVoiceCommand(
 
 public sealed class VoiceService(
     IVoiceRepository voices, IFileStorage files, IAudioNormalizer normalizer, LanguageCatalog languages,
-    PlanService plans, VoiceTrainingService trainings, IUnitOfWork unitOfWork, IOptions<VoiceOptions> options, TimeProvider clock, ILogger<VoiceService> logger)
+    IPlanService plans, VoiceTrainingService trainings, IUnitOfWork unitOfWork, IOptions<VoiceOptions> options, TimeProvider clock, ILogger<VoiceService> logger)
 {
     private const int MaxNameLength = 60;
     private const int MaxTranscriptLength = 1000;

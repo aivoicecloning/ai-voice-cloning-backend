@@ -127,7 +127,7 @@ public sealed class PlanLimitTests(LimitedApiFactory factory) : IClassFixture<Li
         var id = await BuyAsync("payg");
         using var scope = factory.Services.CreateScope();
         var orders = scope.ServiceProvider.GetRequiredService<IPaymentOrderRepository>();
-        var plans = scope.ServiceProvider.GetRequiredService<PlanService>();
+        var plans = scope.ServiceProvider.GetRequiredService<IPlanService>();
         var order = (await orders.FindAsync(id, default))!;
         Assert.Equal(20, (await plans.GetLimitsAsync(order.UserId, default)).Voices);
 

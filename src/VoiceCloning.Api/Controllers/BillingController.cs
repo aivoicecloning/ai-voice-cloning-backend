@@ -1,18 +1,16 @@
 using System.Text;
-using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using VoiceCloning.Api.Contracts;
 using VoiceCloning.Api.Infrastructure;
 using VoiceCloning.Application.Billing;
 using VoiceCloning.Application.Common;
-using VoiceCloning.Infrastructure.Payments;
 
 namespace VoiceCloning.Api.Controllers;
 
 [ApiController]
 [Route("api/billing")]
-public sealed class BillingController(OrderService orders, SubscriptionService subscriptions, ICurrentUser currentUser) : ControllerBase
+public sealed class BillingController(IOrderService orders, ISubscriptionCancellation subscriptions, ICurrentUser currentUser) : ControllerBase
 {
     private const int MaxNotificationBytes = 64 * 1024;
 
@@ -63,25 +61,26 @@ public sealed class BillingController(OrderService orders, SubscriptionService s
     /// <summary>Notifications of the payment gateway.</summary>
     [HttpPost("notifications")]
     [RequestSizeLimit(MaxNotificationBytes)]
-    public async Task<IActionResult> Notify([FromServices] PaymentNotificationReader reader, CancellationToken ct)
+    public async Task<IActionResult> Notify(
+        [FromServices] IPaymentNotificationReader reader, [FromServices] IPaymentNotificationHandler handler,
+        CancellationToken ct)
     {
         using var stream = new StreamReader(Request.Body, Encoding.UTF8);
         var body = await stream.ReadToEndAsync(ct);
-        if (!reader.IsAuthentic(body, Request.Headers["X-Gateway-Timestamp"], Request.Headers["X-Gateway-Signature"]))
+        var result = reader.Read(body, Request.Headers["X-Gateway-Timestamp"], Request.Headers["X-Gateway-Signature"]);
+        if (result.Status == NotificationStatus.Unauthenticated)
         {
             return Unauthorized();
         }
 
-        try
-        {
-            if (PaymentNotificationReader.Read(body) is { } notification)
-            {
-                await orders.HandleAsync(notification, ct);
-            }
-        }
-        catch (JsonException)
+        if (result.Status == NotificationStatus.Malformed)
         {
             return BadRequest();
+        }
+
+        if (result.Notification is { } notification)
+        {
+            await handler.HandleAsync(notification, ct);
         }
 
         return NoContent();

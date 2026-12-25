@@ -14,7 +14,7 @@ public interface IAccountService
 }
 
 internal sealed class AccountService(
-    IUserRepository users, IGoogleTokenVerifier google, ITelegramTokenVerifier telegram, WalletService wallet,
+    IUserRepository users, IGoogleTokenVerifier google, ITelegramTokenVerifier telegram, ISignUpBonus wallet,
     VoiceService voices, IUnitOfWork unitOfWork, TimeProvider clock) : IAccountService
 {
     /// <summary>A guest can only save a voice. Tokens are granted after signing in.</summary>

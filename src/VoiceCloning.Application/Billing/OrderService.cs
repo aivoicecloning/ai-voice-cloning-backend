@@ -26,9 +26,23 @@ public enum OrderState
 /// <param name="IsTest">The order waits to be confirmed without money.</param>
 public sealed record OrderView(OrderState State, int Tokens, bool IsTest);
 
-public sealed class OrderService(
-    IPaymentOrderRepository orders, IPaymentProvider payments, WalletService wallet, SubscriptionService subscriptions, IUnitOfWork unitOfWork,
-    IOptions<BillingOptions> options, TimeProvider clock, ILogger<OrderService> logger)
+public interface IOrderService
+{
+    Task<IReadOnlyList<TokenPackage>> GetPackagesAsync(CancellationToken ct);
+    Task<Checkout> CreateAsync(User user, NewOrder request, CancellationToken ct);
+    Task<OrderView> GetAsync(Guid orderId, Guid userId, CancellationToken ct);
+    Task ConfirmTestPaymentAsync(Guid orderId, Guid userId, CancellationToken ct);
+}
+
+public interface IPaymentNotificationHandler
+{
+    Task HandleAsync(GatewayNotification notification, CancellationToken ct);
+}
+
+internal sealed class OrderService(
+    IPaymentOrderRepository orders, IPaymentProvider payments, IPurchaseBilling wallet,
+    ISubscriptionPayments subscriptions, IUnitOfWork unitOfWork,
+    IOptions<BillingOptions> options, TimeProvider clock, ILogger<OrderService> logger) : IOrderService, IPaymentNotificationHandler
 {
     /// <summary>Tokens come from the settings. The payment provider knows the prices, because it is what charges them.</summary>
     public async Task<IReadOnlyList<TokenPackage>> GetPackagesAsync(CancellationToken ct)

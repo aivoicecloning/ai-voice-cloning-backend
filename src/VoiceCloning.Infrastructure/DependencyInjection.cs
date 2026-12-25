@@ -91,7 +91,8 @@ public static class DependencyInjection
     private static IServiceCollection AddPayments(this IServiceCollection services, IConfiguration configuration)
     {
         var section = configuration.GetSection(PaymentGatewayOptions.Section);
-        services.Configure<PaymentGatewayOptions>(section).AddMemoryCache().AddSingleton<PaymentNotificationReader>();
+        services.Configure<PaymentGatewayOptions>(section).AddMemoryCache()
+            .AddSingleton<IPaymentNotificationReader, PaymentNotificationReader>();
         var options = section.Get<PaymentGatewayOptions>() ?? new();
         if (options.BaseUrl is null)
         {

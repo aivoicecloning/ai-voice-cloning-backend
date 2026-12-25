@@ -14,8 +14,8 @@ public interface IUserDataEraser
 
 /// <summary>Removes a person's voices, recordings and account. Voice samples are biometric data, so files go first.</summary>
 internal sealed class UserDataEraser(
-    VoiceService voices, SpeechService speech, ProjectService projects, IWalletRepository wallets,
-    SubscriptionService subscriptions, SupportService support, IUserRepository users, IAnalyticsRepository analytics,
+    VoiceService voices, SpeechService speech, ProjectService projects, IWalletCleanup wallets,
+    ISubscriptionCancellation subscriptions, SupportService support, IUserRepository users, IAnalyticsRepository analytics,
     ILogger<UserDataEraser> logger) : IUserDataEraser
 {
     public async Task EraseAsync(Guid userId, CancellationToken ct)

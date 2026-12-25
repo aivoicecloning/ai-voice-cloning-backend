@@ -30,11 +30,17 @@ public sealed record PlanLimits
     };
 }
 
+public interface IPlanService
+{
+    Task<PlanLimits> GetLimitsAsync(Guid userId, CancellationToken ct);
+    Task RequireSeveralTextsAsync(Guid userId, CancellationToken ct);
+}
+
 /// <summary>
 /// Limits stop only something new from being added. What was made with a better plan stays when the plan is over.
 /// </summary>
-public sealed class PlanService(
-    ISubscriptionRepository subscriptions, IPaymentOrderRepository orders, IOptions<BillingOptions> options, TimeProvider clock)
+internal sealed class PlanService(
+    ISubscriptionRepository subscriptions, IPaymentOrderRepository orders, IOptions<BillingOptions> options, TimeProvider clock) : IPlanService
 {
     /// <summary>The best of everything that is paid. A single purchase counts for ever, unless it was refunded.</summary>
     public async Task<PlanLimits> GetLimitsAsync(Guid userId, CancellationToken ct)

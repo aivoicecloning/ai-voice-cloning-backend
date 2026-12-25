@@ -3,8 +3,31 @@ using VoiceCloning.Domain.Billing;
 
 namespace VoiceCloning.Application.Billing;
 
+public interface IWalletReader
+{
+    Task<int> GetBalanceAsync(Guid userId, CancellationToken ct);
+}
+
+public interface ISignUpBonus
+{
+    Task GrantSignUpBonusAsync(Guid userId, CancellationToken ct);
+}
+
+public interface IPurchaseBilling
+{
+    Task CreditPurchaseAsync(PaymentOrder order, CancellationToken ct);
+    Task<int> TakeBackPurchaseAsync(PaymentOrder order, OrderRefund refund, CancellationToken ct);
+}
+
+public interface ISpeechBilling
+{
+    Task<LedgerResult> ChargeAsync(
+        Guid userId, Guid jobId, int tokens, Guid? apiKeyId, CancellationToken ct);
+    Task RefundAsync(Guid userId, Guid jobId, Guid? apiKeyId, CancellationToken ct);
+}
+
 /// <summary>One token pays for one character of text.</summary>
-public sealed class WalletService(IWalletRepository wallets, IOptions<BillingOptions> options, TimeProvider clock)
+internal sealed class WalletService(IWalletRepository wallets, IOptions<BillingOptions> options, TimeProvider clock) : IWalletReader, ISignUpBonus, IPurchaseBilling, ISpeechBilling
 {
     public Task<int> GetBalanceAsync(Guid userId, CancellationToken ct) => wallets.GetBalanceAsync(userId, ct);
 

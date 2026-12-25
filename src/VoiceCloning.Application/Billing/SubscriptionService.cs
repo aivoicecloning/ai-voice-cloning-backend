@@ -9,8 +9,26 @@ namespace VoiceCloning.Application.Billing;
 public sealed record SubscriptionView(
     string PackageId, int MonthlyTokens, int TokensLeft, DateTimeOffset? RefillsAt, DateTimeOffset PaidUntil, bool IsCanceled);
 
-public sealed class SubscriptionService(
-    ISubscriptionRepository subscriptions, IPaymentProvider payments, TimeProvider clock, ILogger<SubscriptionService> logger)
+public interface ISubscriptionReader
+{
+    Task<SubscriptionView?> FindAsync(Guid userId, CancellationToken ct);
+}
+
+public interface ISubscriptionCancellation
+{
+    Task CancelAsync(Guid userId, CancellationToken ct);
+}
+
+public interface ISubscriptionPayments
+{
+    Task<bool> WillBePaidAgainAsync(Guid userId, CancellationToken ct);
+    Task PayAsync(PaymentOrder order, Guid subscriptionId, SubscriptionPayment payment, CancellationToken ct);
+    Task MarkCanceledAsync(Guid subscriptionId, CancellationToken ct);
+    Task RevokeAsync(Guid subscriptionId, Guid paymentId, CancellationToken ct);
+}
+
+internal sealed class SubscriptionService(
+    ISubscriptionRepository subscriptions, IPaymentProvider payments, TimeProvider clock, ILogger<SubscriptionService> logger) : ISubscriptionReader, ISubscriptionCancellation, ISubscriptionPayments
 {
     /// <summary>The one that is going to be paid again, otherwise the one that works longer.</summary>
     public async Task<SubscriptionView?> FindAsync(Guid userId, CancellationToken ct)

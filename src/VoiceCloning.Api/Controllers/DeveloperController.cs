@@ -27,7 +27,7 @@ public sealed record RecordingInfo(Guid Id, SpeechJobStatus Status, string Langu
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class DeveloperController(
     ICurrentUser currentUser, LanguageCatalog languages, VoiceService voices, SpeechService speech,
-    ProjectService projects, WalletService wallet, VoiceTrainingService trainings, ICurrentApiKey apiKeys) : ControllerBase
+    ProjectService projects, IWalletReader wallet, VoiceTrainingService trainings, ICurrentApiKey apiKeys) : ControllerBase
 {
     private Guid Owner => currentUser.Id!.Value;
 

@@ -330,7 +330,7 @@ public sealed class ApiKeyTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var results = await Task.WhenAll(Enumerable.Range(0, 20).Select(async _ =>
         {
             await using var scope = factory.Services.CreateAsyncScope();
-            var wallet = scope.ServiceProvider.GetRequiredService<WalletService>();
+            var wallet = scope.ServiceProvider.GetRequiredService<ISpeechBilling>();
             return await wallet.ChargeAsync(userId, Guid.NewGuid(), 1, keyId, default);
         }));
 

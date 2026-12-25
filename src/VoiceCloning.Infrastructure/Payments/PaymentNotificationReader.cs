@@ -8,11 +8,29 @@ using VoiceCloning.Application.Billing;
 namespace VoiceCloning.Infrastructure.Payments;
 
 /// <summary>Checks who sent a notification and reads it. Anyone can call the address, only the gateway can sign.</summary>
-public sealed class PaymentNotificationReader(IOptions<PaymentGatewayOptions> options, TimeProvider clock)
+internal sealed class PaymentNotificationReader(IOptions<PaymentGatewayOptions> options, TimeProvider clock)
+    : IPaymentNotificationReader
 {
     private static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(5);
 
-    public bool IsAuthentic(string body, string? timestamp, string? signature)
+    public NotificationResult Read(string body, string? timestamp, string? signature)
+    {
+        if (!IsAuthentic(body, timestamp, signature))
+        {
+            return new(NotificationStatus.Unauthenticated);
+        }
+
+        try
+        {
+            return new(NotificationStatus.Accepted, Parse(body));
+        }
+        catch (JsonException)
+        {
+            return new(NotificationStatus.Malformed);
+        }
+    }
+
+    private bool IsAuthentic(string body, string? timestamp, string? signature)
     {
         var secret = options.Value.SigningSecret;
         if (secret.Length == 0 || signature is null
@@ -28,9 +46,10 @@ public sealed class PaymentNotificationReader(IOptions<PaymentGatewayOptions> op
     }
 
     /// <summary>Null for notifications that change nothing here, such as those about access.</summary>
-    public static GatewayNotification? Read(string body)
+    private static GatewayNotification? Parse(string body)
     {
-        var message = JsonSerializer.Deserialize<Message>(body, JsonSerializerOptions.Web)!;
+        var message = JsonSerializer.Deserialize<Message>(body, JsonSerializerOptions.Web)
+            ?? throw new JsonException("Missing notification.");
         OrderRefund? refund;
         switch (message.Type)
         {

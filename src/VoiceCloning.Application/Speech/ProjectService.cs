@@ -13,7 +13,7 @@ public sealed record VoiceTextsCommand(
 public sealed record TextWithRecordings(ProjectText Text, IReadOnlyList<SpeechJobSummary> Recordings);
 
 public sealed class ProjectService(
-    IProjectRepository projects, ISpeechJobRepository jobs, SpeechService speech, WalletService wallet, PlanService plans, IUnitOfWork unitOfWork,
+    IProjectRepository projects, ISpeechJobRepository jobs, SpeechService speech, IWalletReader wallet, IPlanService plans, IUnitOfWork unitOfWork,
     IOptions<SpeechOptions> options, TimeProvider clock, ICurrentApiKey apiKeys, IApiKeyRepository apiKeyStore)
 {
     private const int MaxNameLength = 60;

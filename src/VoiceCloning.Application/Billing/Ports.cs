@@ -2,7 +2,12 @@ using VoiceCloning.Domain.Billing;
 
 namespace VoiceCloning.Application.Billing;
 
-public interface IWalletRepository
+public interface IWalletCleanup
+{
+    Task DeleteAsync(Guid userId, CancellationToken ct);
+}
+
+public interface IWalletRepository : IWalletCleanup
 {
     /// <summary>With the tokens that subscriptions give in this month.</summary>
     Task<int> GetBalanceAsync(Guid userId, CancellationToken ct);
@@ -24,8 +29,6 @@ public interface IWalletRepository
 
     /// <summary>Returns the tokens of a charge to where they were taken from.</summary>
     Task RefundAsync(Guid userId, Guid jobId, Guid? apiKeyId, CancellationToken ct);
-
-    Task DeleteAsync(Guid userId, CancellationToken ct);
 }
 
 public enum LedgerResult
@@ -67,6 +70,21 @@ public sealed record Payer(string Email, string? Locale, string? PromoCode);
 
 /// <param name="Id">The name of the payment at the provider. Missing for test payments.</param>
 public sealed record StartedCheckout(string? Id, Uri Url);
+
+public interface IPaymentNotificationReader
+{
+    NotificationResult Read(string body, string? timestamp, string? signature);
+}
+
+public enum NotificationStatus
+{
+    Unauthenticated,
+    Malformed,
+    Accepted,
+}
+
+/// <summary>An accepted but irrelevant event has no notification.</summary>
+public sealed record NotificationResult(NotificationStatus Status, GatewayNotification? Notification = null);
 
 public abstract record GatewayNotification;
 
