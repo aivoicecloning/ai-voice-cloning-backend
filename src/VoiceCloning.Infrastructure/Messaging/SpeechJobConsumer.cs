@@ -52,7 +52,7 @@ public sealed class SpeechJobConsumer(
         try
         {
             await using var scope = scopes.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<SpeechJobProcessor>().ProcessAsync(jobId, ct);
+            await scope.ServiceProvider.GetRequiredService<ISpeechJobProcessor>().ProcessAsync(jobId, ct);
         }
         catch (Exception exception) when (!ct.IsCancellationRequested)
         {

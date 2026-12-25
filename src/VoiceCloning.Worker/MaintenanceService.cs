@@ -10,7 +10,7 @@ internal sealed class MaintenanceService(IServiceScopeFactory scopes, ILogger<Ma
     : BackgroundService
 {
     protected override Task ExecuteAsync(CancellationToken stoppingToken) => Task.WhenAll(
-        RepeatAsync<SpeechJobRecovery>(TimeSpan.FromSeconds(15), (recovery, ct) => recovery.RunAsync(ct), stoppingToken),
+        RepeatAsync<ISpeechJobRecovery>(TimeSpan.FromSeconds(15), (recovery, ct) => recovery.RunAsync(ct), stoppingToken),
         RepeatAsync<IVoiceTrainingPass>(TimeSpan.FromSeconds(15), (pass, ct) => pass.RunAsync(ct), stoppingToken),
         RepeatAsync<IWebhookDeliveryPass>(TimeSpan.FromSeconds(15), (pass, ct) => pass.RunAsync(ct), stoppingToken),
         RepeatAsync<IGuestRetention>(TimeSpan.FromHours(1), (retention, ct) => retention.RunAsync(ct), stoppingToken),

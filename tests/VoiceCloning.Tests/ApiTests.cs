@@ -99,7 +99,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await client.WaitUntilFinishedAsync(id);
 
         await using var scope = factory.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<SpeechJobProcessor>().ProcessAsync(Guid.Parse(id), default);
+        await scope.ServiceProvider.GetRequiredService<ISpeechJobProcessor>().ProcessAsync(Guid.Parse(id), default);
 
         Assert.Equal(SignUpBonus - "Hello".Length, await client.GetBalanceAsync());
     }

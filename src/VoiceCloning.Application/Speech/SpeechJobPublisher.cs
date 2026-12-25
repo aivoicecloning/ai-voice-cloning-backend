@@ -2,8 +2,13 @@ using VoiceCloning.Domain.Speech;
 
 namespace VoiceCloning.Application.Speech;
 
+public interface ISpeechJobPublisher
+{
+    Task PublishAsync(SpeechJob job, CancellationToken ct);
+}
+
 /// <summary>Tells the workers about a job that is already saved as published.</summary>
-public sealed class SpeechJobPublisher(ISpeechJobRepository jobs, ISpeechQueue queue)
+internal sealed class SpeechJobPublisher(ISpeechJobRepository jobs, ISpeechQueue queue) : ISpeechJobPublisher
 {
     public async Task PublishAsync(SpeechJob job, CancellationToken ct)
     {

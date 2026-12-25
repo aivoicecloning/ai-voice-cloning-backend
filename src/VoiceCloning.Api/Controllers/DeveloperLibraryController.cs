@@ -19,7 +19,7 @@ namespace VoiceCloning.Api.Controllers;
 [EnableRateLimiting(Policies.Read)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class DeveloperLibraryController(
-    ICurrentUser currentUser, ProjectService projects, SpeechService speech, IVoiceManagement voices) : ControllerBase
+    ICurrentUser currentUser, ProjectService projects, IRecordingQueries speech, IRecordingManagement management, IVoiceManagement voices) : ControllerBase
 {
     private Guid Owner => currentUser.Id!.Value;
 
@@ -104,13 +104,13 @@ public sealed class DeveloperLibraryController(
     [HttpPut("speech/{id:guid}/name")]
     [Authorize(Policy = Policies.Manage)]
     public async Task<SpeechResponse> RenameRecording(Guid id, NameRequest request, CancellationToken ct) =>
-        SpeechResponse.From(await speech.RenameAsync(id, Owner, request.Name, ct));
+        SpeechResponse.From(await management.RenameAsync(id, Owner, request.Name, ct));
 
     [HttpDelete("speech/{id:guid}")]
     [Authorize(Policy = Policies.Manage)]
     public async Task<NoContentResult> DeleteRecording(Guid id, CancellationToken ct)
     {
-        await speech.DeleteAsync(id, Owner, ct);
+        await management.DeleteAsync(id, Owner, ct);
         return NoContent();
     }
 

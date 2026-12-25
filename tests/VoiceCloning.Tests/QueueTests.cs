@@ -104,7 +104,7 @@ public sealed class QueueTests(ApiFactory factory) : IClassFixture<ApiFactory>
     private static async Task RecoverAsync(WebApplicationFactory<Program> host)
     {
         await using var scope = host.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<SpeechJobRecovery>().RunAsync(default);
+        await scope.ServiceProvider.GetRequiredService<ISpeechJobRecovery>().RunAsync(default);
     }
 
     private static async Task MakeOlderAsync(WebApplicationFactory<Program> host, Guid jobId, TimeSpan age)

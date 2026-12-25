@@ -4,13 +4,18 @@ using VoiceCloning.Domain.Speech;
 
 namespace VoiceCloning.Application.Speech;
 
+public interface ISpeechJobRecovery
+{
+    Task RunAsync(CancellationToken ct);
+}
+
 /// <summary>
 /// The database is the source of truth and the broker only speeds things up. This pass republishes jobs whose message
 /// was lost or delayed for a retry, and rescues jobs whose worker crashed.
 /// </summary>
-public sealed class SpeechJobRecovery(
-    ISpeechJobRepository jobs, SpeechJobProcessor processor, SpeechJobPublisher publisher, ISpeechQueue queue,
-    IOptions<SpeechOptions> options, TimeProvider clock, ILogger<SpeechJobRecovery> logger)
+internal sealed class SpeechJobRecovery(
+    ISpeechJobRepository jobs, ISpeechJobProcessor processor, ISpeechJobPublisher publisher, ISpeechQueue queue,
+    IOptions<SpeechOptions> options, TimeProvider clock, ILogger<SpeechJobRecovery> logger) : ISpeechJobRecovery
 {
     private const int BatchSize = 100;
 

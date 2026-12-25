@@ -13,7 +13,9 @@ public sealed record VoiceTextsCommand(
 public sealed record TextWithRecordings(ProjectText Text, IReadOnlyList<SpeechJobSummary> Recordings);
 
 public sealed class ProjectService(
-    IProjectRepository projects, ISpeechJobRepository jobs, SpeechService speech, IWalletReader wallet, IPlanService plans, IUnitOfWork unitOfWork,
+    IProjectRepository projects, ISpeechJobRepository jobs, IProjectRecordings recordings,
+    ISpeechSubmission speech, ISpeechTextValidator validator, ISpeechCapacityPolicy capacity,
+    IWalletReader wallet, IPlanService plans, IUnitOfWork unitOfWork,
     IOptions<SpeechOptions> options, TimeProvider clock, ICurrentApiKey apiKeys, IApiKeyRepository apiKeyStore)
 {
     private const int MaxNameLength = 60;
@@ -61,7 +63,7 @@ public sealed class ProjectService(
     {
         var project = await GetAsync(id, userId, ct);
         RequireNotDefault(project);
-        await speech.DeleteProjectAsync(project.Id, ct);
+        await recordings.DeleteProjectAsync(project.Id, ct);
         projects.Remove(project);
         await unitOfWork.SaveChangesAsync(ct);
     }
@@ -70,7 +72,7 @@ public sealed class ProjectService(
     public async Task<ProjectText> AddTextAsync(Guid id, Guid userId, string text, CancellationToken ct)
     {
         var project = await GetAsync(id, userId, ct);
-        var saved = ProjectText.Create(project.Id, speech.ValidateText(text), clock.GetUtcNow());
+        var saved = ProjectText.Create(project.Id, validator.ValidateText(text), clock.GetUtcNow());
         projects.AddText(saved);
         await unitOfWork.SaveChangesAsync(ct);
         return saved;
@@ -95,7 +97,7 @@ public sealed class ProjectService(
         Guid id, Guid textId, Guid userId, string text, CancellationToken ct)
     {
         var saved = (await FindTextsAsync(id, userId, [textId], ct))[0];
-        saved.Change(speech.ValidateText(text));
+        saved.Change(validator.ValidateText(text));
         await SaveTextsAsync(ct);
         return saved;
     }
@@ -114,7 +116,7 @@ public sealed class ProjectService(
     public async Task DeleteTextAsync(Guid id, Guid textId, Guid userId, CancellationToken ct)
     {
         var text = (await FindTextsAsync(id, userId, [textId], ct))[0];
-        await speech.DeleteTextAsync(textId, ct);
+        await recordings.DeleteTextAsync(textId, ct);
         projects.RemoveText(text);
         await SaveTextsAsync(ct);
     }
@@ -127,8 +129,8 @@ public sealed class ProjectService(
     {
         var texts = await FindTextsAsync(id, userId, textIds, ct);
         var first = texts[0];
-        first.Change(speech.ValidateText(string.Join(Paragraph, texts.Select(text => text.Text))));
-        await speech.MoveAsync([.. texts.Select(text => text.Id)], first, ct);
+        first.Change(validator.ValidateText(string.Join(Paragraph, texts.Select(text => text.Text))));
+        await recordings.MoveAsync([.. texts.Select(text => text.Id)], first, ct);
         foreach (var text in texts.Skip(1))
         {
             projects.RemoveText(text);
@@ -156,7 +158,7 @@ public sealed class ProjectService(
             await plans.RequireSeveralTextsAsync(userId, ct);
         }
 
-        await speech.RequireFreeSlotAsync(userId, ct);
+        await capacity.RequireFreeSlotAsync(userId, ct);
         var cost = texts.Sum(text => text.Text.Length);
         if (await wallet.GetBalanceAsync(userId, ct) < cost)
         {

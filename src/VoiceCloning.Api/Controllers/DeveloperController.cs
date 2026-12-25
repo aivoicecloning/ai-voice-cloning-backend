@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -26,7 +27,8 @@ public sealed record RecordingInfo(Guid Id, SpeechJobStatus Status, string Langu
 [EnableRateLimiting(Policies.Read)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class DeveloperController(
-    ICurrentUser currentUser, ILanguageCatalog languages, IVoiceReader voices, IVoiceManagement management, SpeechService speech,
+    ICurrentUser currentUser, ILanguageCatalog languages, IVoiceReader voices, IVoiceManagement management,
+    ISpeechOrdering ordering, IRecordingQueries speech, IOptions<SpeechOptions> limits,
     ProjectService projects, IWalletReader wallet, IVoiceTrainingService trainings, ICurrentApiKey apiKeys) : ControllerBase
 {
     private Guid Owner => currentUser.Id!.Value;
@@ -51,7 +53,7 @@ public sealed class DeveloperController(
 
     [HttpGet("balance")]
     public async Task<object> Balance(CancellationToken ct) =>
-        new { balance = await wallet.GetBalanceAsync(Owner, ct), speech.MaxCharacters };
+        new { balance = await wallet.GetBalanceAsync(Owner, ct), limits.Value.MaxCharacters };
 
     [HttpGet("languages")]
     public Task<GatewayCapabilities> Languages(CancellationToken ct) => languages.GetAsync(ct);
@@ -79,7 +81,7 @@ public sealed class DeveloperController(
     public async Task<VoiceTrainingStateResponse> Training(Guid id, CancellationToken ct)
     {
         var state = await trainings.GetAsync(id, Owner, isUnlimited: false, ct);
-        if (state.Latest is { } latest && !CanReadObject(latest.ApiKeyId))
+        if (state.Latest is { } latest && !apiKeys.CanRead(latest.ApiKeyId))
         {
             throw AppException.NotFound("Training");
         }
@@ -121,7 +123,7 @@ public sealed class DeveloperController(
     [EnableRateLimiting(Policies.Expensive)]
     public async Task<AcceptedAtActionResult> CreateSpeech(SpeechOrder order, CancellationToken ct)
     {
-        var job = await speech.CreateAsync(Owner, new CreateSpeechCommand(
+        var job = await ordering.CreateAsync(Owner, new CreateSpeechCommand(
             order.VoiceId, order.Text, order.Language, AllowExternal: false, order.ProjectId, order.TextId), ct);
         return AcceptedAtAction(nameof(Recording), new { id = job.Id }, RecordingInfo.From(job));
     }
@@ -130,31 +132,14 @@ public sealed class DeveloperController(
     public async Task<RecordingInfo> Recording(Guid id, CancellationToken ct)
     {
         var job = await speech.GetAsync(id, Owner, ct);
-        if (!CanReadObject(job.ApiKeyId))
-        {
-            throw AppException.NotFound("Recording");
-        }
-
         return RecordingInfo.From(job);
     }
 
     [HttpGet("speech/{id:guid}/audio")]
     public async Task<FileStreamResult> Audio(Guid id, CancellationToken ct)
     {
-        var job = await speech.GetAsync(id, Owner, ct);
-        if (!CanReadObject(job.ApiKeyId))
-        {
-            throw AppException.NotFound("Recording");
-        }
-
         var (stream, contentType) = await speech.OpenAudioAsync(id, Owner, ct);
         return File(stream, contentType, enableRangeProcessing: true);
     }
 
-    /// <summary>
-    /// A basic key sees what it ordered itself. The whole library, including work started in the studio,
-    /// needs the separate library permission.
-    /// </summary>
-    private bool CanReadObject(Guid? apiKeyId) =>
-        apiKeys.Key is { } key && (key.CanReadLibrary || apiKeyId == key.Id);
 }

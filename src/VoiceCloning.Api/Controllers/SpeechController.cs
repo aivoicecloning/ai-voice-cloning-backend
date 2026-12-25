@@ -9,14 +9,14 @@ namespace VoiceCloning.Api.Controllers;
 
 [ApiController]
 [Route("api/speech")]
-public sealed class SpeechController(SpeechService speech, ICurrentUser currentUser) : ControllerBase
+public sealed class SpeechController(ISpeechOrdering ordering, IRecordingQueries speech, IRecordingManagement management, ICurrentUser currentUser) : ControllerBase
 {
     [HttpPost]
     [EnableRateLimiting(Policies.Expensive)]
     public async Task<AcceptedAtActionResult> Create(CreateSpeechRequest request, CancellationToken ct)
     {
         var user = await currentUser.GetSignedInAsync(ct);
-        var job = await speech.CreateAsync(
+        var job = await ordering.CreateAsync(
             user.Id, new CreateSpeechCommand(
                 request.VoiceId, request.Text, request.Language, request.AllowExternal, request.ProjectId,
                 request.TextId), ct);
@@ -62,14 +62,14 @@ public sealed class SpeechController(SpeechService speech, ICurrentUser currentU
     public async Task<SpeechResponse> Rename(Guid id, NameRequest request, CancellationToken ct)
     {
         var user = await currentUser.GetAsync(ct);
-        return SpeechResponse.From(await speech.RenameAsync(id, user.Id, request.Name, ct));
+        return SpeechResponse.From(await management.RenameAsync(id, user.Id, request.Name, ct));
     }
 
     [HttpDelete("{id:guid}")]
     public async Task<NoContentResult> Delete(Guid id, CancellationToken ct)
     {
         var user = await currentUser.GetAsync(ct);
-        await speech.DeleteAsync(id, user.Id, ct);
+        await management.DeleteAsync(id, user.Id, ct);
         return NoContent();
     }
 }

@@ -10,11 +10,17 @@ using VoiceCloning.Domain.Speech;
 
 namespace VoiceCloning.Application.Speech;
 
+public interface ISpeechJobProcessor
+{
+    Task ProcessAsync(Guid jobId, CancellationToken ct);
+    Task RecoverAbandonedAsync(SpeechJob job, CancellationToken ct);
+}
+
 /// <summary>Runs one queued job. Duplicate deliveries are harmless: only one worker can start a job.</summary>
-public sealed class SpeechJobProcessor(
+internal sealed class SpeechJobProcessor(
     ISpeechJobRepository jobs, IVoiceReader voices, ISpeechGateway gateway, ISpeechBilling wallet, IFileStorage files,
     ITrainingFiles trainingFiles, IWebhookEventWriter webhooks,
-    IUnitOfWork unitOfWork, IOptions<SpeechOptions> options, TimeProvider clock, ILogger<SpeechJobProcessor> logger)
+    IUnitOfWork unitOfWork, IOptions<SpeechOptions> options, TimeProvider clock, ILogger<SpeechJobProcessor> logger) : ISpeechJobProcessor
 {
     /// <summary>A recording may wait long for its turn at the engine.</summary>
     private static readonly TimeSpan AdapterLinkLifetime = TimeSpan.FromHours(6);
