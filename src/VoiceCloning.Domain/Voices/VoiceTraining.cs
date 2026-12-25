@@ -17,6 +17,9 @@ public sealed class VoiceTraining
     public Guid Id { get; private set; }
     public Guid VoiceId { get; private set; }
     public Guid UserId { get; private set; }
+
+    /// <summary>The key that ordered the training. Null for trainings started in the studio.</summary>
+    public Guid? ApiKeyId { get; private set; }
     public string Language { get; private set; } = "";
     public VoiceTrainingStatus Status { get; private set; }
 
@@ -34,11 +37,12 @@ public sealed class VoiceTraining
     public string ResultKey => $"trainings/{UserId}/{Id}/result.json";
     public string AdapterKey => $"trainings/{UserId}/{Id}/voice.safetensors";
 
-    public static VoiceTraining Create(Voice voice, Guid userId, DateTimeOffset now) => new()
+    public static VoiceTraining Create(Voice voice, Guid userId, DateTimeOffset now, Guid? apiKeyId = null) => new()
     {
         Id = Guid.CreateVersion7(),
         VoiceId = voice.Id,
         UserId = userId,
+        ApiKeyId = apiKeyId,
         Language = voice.Language,
         Status = VoiceTrainingStatus.Queued,
         CreatedAt = now,

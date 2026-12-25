@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using VoiceCloning.Application.Common;
 using VoiceCloning.Application.Gateway;
+using VoiceCloning.Application.Identity;
 using VoiceCloning.Application.Speech;
 using VoiceCloning.Domain.Voices;
 
@@ -13,7 +14,7 @@ namespace VoiceCloning.Application.Voices;
 /// </summary>
 public sealed class VoiceTrainingPass(
     IVoiceTrainingRepository trainings, IVoiceRepository voices, ITrainingFiles files, IVoiceGateway gateway,
-    IUnitOfWork unitOfWork, TimeProvider clock, ILogger<VoiceTrainingPass> logger)
+    WebhookService webhooks, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<VoiceTrainingPass> logger)
 {
     private const string FailedCode = "training_failed";
 
@@ -33,7 +34,12 @@ public sealed class VoiceTrainingPass(
             catch (ConcurrentUpdateException)
             {
                 logger.LogInformation("Training {TrainingId} was changed by somebody else", training.Id);
-                return;
+                continue;
+            }
+            catch (VoiceGatewayException exception) when (!exception.IsTransient)
+            {
+                logger.LogWarning(exception, "Training {TrainingId} cannot continue", training.Id);
+                await FailAsync(training, FailedCode, ct);
             }
             catch (VoiceGatewayException exception)
             {
@@ -59,7 +65,25 @@ public sealed class VoiceTrainingPass(
                     training.Language, files.GetReadLink(training.RecordingKey, LinkLifetime),
                     files.GetWriteLink(training.AdapterKey, LinkLifetime),
                     files.GetWriteLink(training.ResultKey, LinkLifetime)), ct));
-            await unitOfWork.SaveChangesAsync(ct);
+            try
+            {
+                await unitOfWork.SaveChangesAsync(ct);
+            }
+            catch (ConcurrentUpdateException)
+            {
+                if (training.ExternalId is { } unordered)
+                {
+                    try
+                    {
+                        await gateway.CancelTrainingAsync(unordered, CancellationToken.None);
+                    }
+                    catch (VoiceGatewayException exception)
+                    {
+                        logger.LogWarning(exception, "Unsaved training order {ExternalId} could not be cancelled", unordered);
+                    }
+                }
+                throw;
+            }
             logger.LogInformation("Training {TrainingId} runs as {ExternalId}", training.Id, training.ExternalId);
         }
         catch (VoiceGatewayException exception) when (exception.IsTransient)
@@ -100,6 +124,12 @@ public sealed class VoiceTrainingPass(
         var previous = voice?.AdapterKey;
         voice?.UseAdapter(training.AdapterKey);
         training.Complete(clock.GetUtcNow());
+        await webhooks.NotifyAsync(training.ApiKeyId, training.UserId, WebhookEvents.VoiceTrainingCompleted, new
+        {
+            trainingId = training.Id,
+            voiceId = training.VoiceId,
+            status = "completed",
+        }, ct);
         await unitOfWork.SaveChangesAsync(ct);
         logger.LogInformation("Training {TrainingId} completed", training.Id);
         await DeleteInputAsync(training, ct);
@@ -126,6 +156,13 @@ public sealed class VoiceTrainingPass(
     private async Task FailAsync(VoiceTraining training, string code, CancellationToken ct)
     {
         training.Fail(code, clock.GetUtcNow());
+        await webhooks.NotifyAsync(training.ApiKeyId, training.UserId, WebhookEvents.VoiceTrainingFailed, new
+        {
+            trainingId = training.Id,
+            voiceId = training.VoiceId,
+            status = "failed",
+            errorCode = code,
+        }, ct);
         await unitOfWork.SaveChangesAsync(ct);
         logger.LogWarning("Training {TrainingId} failed with {ErrorCode}", training.Id, code);
         await DeleteInputAsync(training, ct);

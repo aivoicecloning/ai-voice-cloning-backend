@@ -15,13 +15,18 @@ internal sealed class WalletRepository(AppDbContext db, TimeProvider clock) : IW
         return bought + subscriptions.Sum(s => s.GetTokens(now));
     }
 
-    public async Task<LedgerResult> ChargeAsync(Guid userId, Guid jobId, int tokens, CancellationToken ct)
+    public async Task<LedgerResult> ChargeAsync(Guid userId, Guid jobId, int tokens, Guid? apiKeyId, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var now = clock.GetUtcNow();
         if (!await AddEntryAsync(userId, LedgerEntryType.SpeechCharge, jobId, now, ct))
         {
             return LedgerResult.AlreadyApplied;
+        }
+
+        if (apiKeyId is { } keyId && !await TryChargeKeyAsync(userId, keyId, tokens, ct))
+        {
+            return LedgerResult.KeyLimitExceeded;
         }
 
         var subscriptions = await LockSubscriptionsAsync(userId, now, ct);
@@ -40,7 +45,18 @@ internal sealed class WalletRepository(AppDbContext db, TimeProvider clock) : IW
         return LedgerResult.Applied;
     }
 
-    public async Task RefundAsync(Guid userId, Guid jobId, CancellationToken ct)
+    /// <summary>
+    /// Reserves the tokens of a key in the same transaction as the wallet charge. Rolling the charge back also rolls
+    /// this reservation back, so a limit cannot be consumed by a job that was never ordered.
+    /// </summary>
+    private async Task<bool> TryChargeKeyAsync(Guid userId, Guid keyId, int tokens, CancellationToken ct) =>
+        await db.ApiKeys.Where(k => k.Id == keyId && k.UserId == userId
+            && (k.TokenLimit == null || k.TokensSpent - k.TokensRefunded + tokens <= k.TokenLimit.Value))
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(k => k.TokensSpent, k => k.TokensSpent + tokens)
+                .SetProperty(k => k.Orders, k => k.Orders + 1), ct) == 1;
+
+    public async Task RefundAsync(Guid userId, Guid jobId, Guid? apiKeyId, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var now = clock.GetUtcNow();
@@ -49,6 +65,13 @@ internal sealed class WalletRepository(AppDbContext db, TimeProvider clock) : IW
         if (charge is null || !await AddEntryAsync(userId, LedgerEntryType.SpeechRefund, jobId, now, ct))
         {
             return;
+        }
+
+        if (apiKeyId is { } keyId)
+        {
+            var chargedTokens = (long)-charge.Amount - charge.SubscriptionAmount;
+            await db.ApiKeys.Where(k => k.Id == keyId && k.UserId == userId)
+                .ExecuteUpdateAsync(set => set.SetProperty(k => k.TokensRefunded, k => k.TokensRefunded + chargedTokens), ct);
         }
 
         var subscriptions = await LockSubscriptionsAsync(userId, now, ct);

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -6,6 +7,7 @@ using Testcontainers.PostgreSql;
 using Testcontainers.RabbitMq;
 using VoiceCloning.Application.Gateway;
 using VoiceCloning.Application.Identity;
+using VoiceCloning.Domain.Identity;
 using VoiceCloning.Infrastructure.Messaging;
 
 namespace VoiceCloning.Tests;
@@ -18,6 +20,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private readonly string _files = Directory.CreateTempSubdirectory("voice-tests-").FullName;
 
     internal FakeVoiceGateway Gateway { get; } = new();
+    internal FakeWebhookSender Webhooks { get; } = new();
 
     public Task InitializeAsync() => Task.WhenAll(_database.StartAsync(), _broker.StartAsync());
 
@@ -47,6 +50,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("RateLimits:ExpensivePerMinute", "10000");
         builder.ConfigureTestServices(services => services
             .AddSingleton<IVoiceGateway>(Gateway)
+            .AddSingleton<IWebhookSender>(Webhooks)
             .AddSingleton<IGoogleTokenVerifier, FakeGoogleTokenVerifier>()
             .AddSingleton<ITelegramTokenVerifier, FakeTelegramTokenVerifier>()
             .AddHostedService<SpeechJobConsumer>());
@@ -87,6 +91,7 @@ internal sealed class FakeVoiceGateway : IVoiceGateway
 
     public TrainingStatus TrainingStatus { get; set; } = TrainingStatus.Running;
     public VoiceGatewayException? TrainingError { get; set; }
+    public VoiceGatewayException? TrainingStatusError { get; set; }
     public List<TrainingRequest> Trainings { get; } = [];
     public List<string> CancelledTrainings { get; } = [];
     public Uri? LastAdapter { get; private set; }
@@ -102,11 +107,31 @@ internal sealed class FakeVoiceGateway : IVoiceGateway
         return Task.FromResult($"job{Trainings.Count}");
     }
 
-    public Task<TrainingStatus> GetTrainingStatusAsync(string id, CancellationToken ct) => Task.FromResult(TrainingStatus);
+    public Task<TrainingStatus> GetTrainingStatusAsync(string id, CancellationToken ct) =>
+        TrainingStatusError is { } error ? throw error : Task.FromResult(TrainingStatus);
 
     public Task CancelTrainingAsync(string id, CancellationToken ct)
     {
         CancelledTrainings.Add(id);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed record WebhookCall(Guid DeliveryId, string EventType, string Payload, Guid ApiKeyId);
+
+internal sealed class FakeWebhookSender : IWebhookSender
+{
+    public ConcurrentQueue<WebhookCall> Sent { get; } = new();
+    public bool Fail { get; set; }
+
+    public Task SendAsync(WebhookDelivery delivery, ApiKey key, CancellationToken ct)
+    {
+        if (Fail)
+        {
+            throw new HttpRequestException("The receiver is down.");
+        }
+
+        Sent.Enqueue(new WebhookCall(delivery.Id, delivery.EventType, delivery.Payload, key.Id));
         return Task.CompletedTask;
     }
 }

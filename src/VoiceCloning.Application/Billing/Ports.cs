@@ -20,10 +20,10 @@ public interface IWalletRepository
     Task<int> TakeBackAsync(PaymentOrder order, Guid refundId, int totalTokens, DateTimeOffset now, CancellationToken ct);
 
     /// <summary>Takes tokens of the subscriptions first, because they expire.</summary>
-    Task<LedgerResult> ChargeAsync(Guid userId, Guid jobId, int tokens, CancellationToken ct);
+    Task<LedgerResult> ChargeAsync(Guid userId, Guid jobId, int tokens, Guid? apiKeyId, CancellationToken ct);
 
     /// <summary>Returns the tokens of a charge to where they were taken from.</summary>
-    Task RefundAsync(Guid userId, Guid jobId, CancellationToken ct);
+    Task RefundAsync(Guid userId, Guid jobId, Guid? apiKeyId, CancellationToken ct);
 
     Task DeleteAsync(Guid userId, CancellationToken ct);
 }
@@ -33,6 +33,7 @@ public enum LedgerResult
     Applied,
     AlreadyApplied,
     InsufficientFunds,
+    KeyLimitExceeded,
 }
 
 public interface IPaymentOrderRepository

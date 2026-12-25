@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using VoiceCloning.Application.Speech;
 using VoiceCloning.Application.Voices;
 using VoiceCloning.Domain.Voices;
 
@@ -20,7 +22,40 @@ internal sealed class VoiceTrainingRepository(AppDbContext db) : IVoiceTrainingR
         t => t.UserId == userId && t.CreatedAt >= since
             && t.Status != VoiceTrainingStatus.Failed && t.Status != VoiceTrainingStatus.Cancelled, ct);
 
-    public void Add(VoiceTraining training) => db.VoiceTrainings.Add(training);
+    public async Task<bool> TryAddWithinQuotaAsync(
+        VoiceTraining training, int limit, DateTimeOffset since, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM identity.users WHERE \"Id\" = {training.UserId} FOR UPDATE", ct);
+        if (await db.VoiceTrainings.AnyAsync(t => t.VoiceId == training.VoiceId
+            && (t.Status == VoiceTrainingStatus.Queued || t.Status == VoiceTrainingStatus.Running), ct))
+        {
+            throw new ConcurrentUpdateException();
+        }
+
+        var count = await db.VoiceTrainings.CountAsync(
+            t => t.UserId == training.UserId && t.CreatedAt >= since
+                && t.Status != VoiceTrainingStatus.Failed && t.Status != VoiceTrainingStatus.Cancelled, ct);
+        if (count >= limit)
+        {
+            return false;
+        }
+
+        try
+        {
+            db.VoiceTrainings.Add(training);
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+            { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            throw new ConcurrentUpdateException(exception);
+        }
+
+        await transaction.CommitAsync(ct);
+        return true;
+    }
 
     public void Remove(VoiceTraining training) => db.VoiceTrainings.Remove(training);
 }

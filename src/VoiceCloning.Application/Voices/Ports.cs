@@ -20,7 +20,8 @@ public interface IVoiceTrainingRepository
 
     /// <summary>Failed and cancelled ones do not count.</summary>
     Task<int> CountAsync(Guid userId, DateTimeOffset since, CancellationToken ct);
-    void Add(VoiceTraining training);
+
+    Task<bool> TryAddWithinQuotaAsync(VoiceTraining training, int limit, DateTimeOffset since, CancellationToken ct);
     void Remove(VoiceTraining training);
 }
 

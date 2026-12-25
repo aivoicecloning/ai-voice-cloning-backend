@@ -4,14 +4,31 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using VoiceCloning.Application.Billing;
+using VoiceCloning.Application.Identity;
+using VoiceCloning.Domain.Identity;
 using VoiceCloning.Infrastructure.Persistence;
 
 namespace VoiceCloning.Tests;
 
 public sealed class ApiKeyTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
-    private static async Task<JsonNode> Issue(ApiClient browser, bool canCreate = false) =>
-        await ApiClient.ReadAsync(await browser.Http.PostAsJsonAsync("api/keys", new { name = "My client", canCreate }));
+    private static async Task<JsonNode> Issue(
+        ApiClient browser, bool canCreate = false, bool canReadLibrary = false, bool canManage = false,
+        long? tokenLimit = null, string? webhookUrl = null) =>
+        await ApiClient.ReadAsync(await browser.Http.PostAsJsonAsync("api/keys", new
+        {
+            name = "My client", canCreate, canReadLibrary, canManage, tokenLimit, webhookUrl,
+        }));
+
+    private static Task<HttpResponseMessage> UploadVoiceAsync(HttpClient client) =>
+        client.PostAsync("api/v1/voices", new MultipartFormDataContent
+        {
+            { new StringContent("Reading"), "name" },
+            { new StringContent("en"), "language" },
+            { new StringContent("true"), "consentConfirmed" },
+            { new ByteArrayContent(TestAudio.CreateWav(6)), "recording", "sample.wav" },
+        });
 
     private HttpClient Connect(JsonNode key)
     {
@@ -154,4 +171,277 @@ public sealed class ApiKeyTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("api/v1/access")).StatusCode);
         Assert.False(await db.ApiKeys.AnyAsync(k => k.UserId == row.UserId));
     }
+
+    [Fact]
+    public async Task Token_limits_are_enforced_and_refunds_open_them_again()
+    {
+        var owner = new ApiClient(factory);
+        await owner.SignInAsync();
+
+        using var limited = Connect(await Issue(owner, canCreate: true, tokenLimit: 5));
+        var voice = await ApiClient.ReadAsync(await UploadVoiceAsync(limited));
+        var voiceId = voice["id"]!.ToString();
+        var first = await ApiClient.ReadAsync(await limited.PostAsJsonAsync("api/v1/speech", new { voiceId, text = "Hello" }));
+        await owner.WaitUntilFinishedAsync(first["id"]!.ToString());
+        await ApiClient.AssertErrorAsync(await limited.PostAsJsonAsync("api/v1/speech", new { voiceId, text = "Hello" }),
+            402, "api_key_token_limit");
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var key = await db.ApiKeys.AsNoTracking().SingleAsync(k => k.UserId != Guid.Empty && k.TokenLimit == 5);
+        Assert.Equal((5, 0, 1), ((int)key.TokensSpent, (int)key.TokensRefunded, (int)key.Orders));
+
+        var cost = FakeVoiceGateway.FailingText.Length;
+        using var refundable = Connect(await Issue(owner, canCreate: true, tokenLimit: cost));
+        var failed = await ApiClient.ReadAsync(await refundable.PostAsJsonAsync("api/v1/speech",
+            new { voiceId, text = FakeVoiceGateway.FailingText }));
+        await owner.WaitUntilFinishedAsync(failed["id"]!.ToString());
+        var refundedKey = await db.ApiKeys.AsNoTracking().SingleAsync(k => k.TokenLimit == cost);
+        Assert.Equal((cost, cost, 1), ((int)refundedKey.TokensSpent, (int)refundedKey.TokensRefunded, (int)refundedKey.Orders));
+
+        var again = await refundable.PostAsJsonAsync("api/v1/speech", new { voiceId, text = FakeVoiceGateway.FailingText });
+        Assert.Equal(HttpStatusCode.Accepted, again.StatusCode);
+    }
+
+    [Fact]
+    public async Task Webhooks_are_written_with_the_job_and_delivered_by_the_worker_pass()
+    {
+        var owner = new ApiClient(factory);
+        await owner.SignInAsync();
+        foreach (var address in new[]
+        {
+            "http://hooks.example.com/voice", "https://localhost/voice", "https://127.0.0.1/voice",
+            "https://hooks.example.com:444/voice", "https://user@hooks.example.com/voice",
+            "https://hooks.example.com/voice?token=secret", "https://hooks.example.com/voice#fragment",
+        })
+        {
+            await ApiClient.AssertErrorAsync(await owner.Http.PostAsJsonAsync("api/keys",
+                new { name = "Bad", canCreate = true, webhookUrl = address }), 400, "webhook_invalid");
+        }
+
+        var issued = await Issue(owner, canCreate: true, webhookUrl: "https://hooks.example.com/voice");
+        Assert.Equal(64, issued["webhookSecret"]!.ToString().Length);
+        Assert.NotEqual(issued["secret"]!.ToString(), issued["webhookSecret"]!.ToString());
+        using var client = Connect(issued);
+        var voice = await ApiClient.ReadAsync(await UploadVoiceAsync(client));
+        var job = await ApiClient.ReadAsync(await client.PostAsJsonAsync("api/v1/speech",
+            new { voiceId = voice["id"]!.ToString(), text = "Hello" }));
+        var jobId = job["id"]!.ToString();
+        await owner.WaitUntilFinishedAsync(jobId);
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var delivery = await db.WebhookDeliveries.AsNoTracking().SingleAsync(d => d.EventType == WebhookEvents.SpeechCompleted);
+            Assert.Equal(WebhookDeliveryStatus.Queued, delivery.Status);
+            Assert.Contains(jobId, delivery.Payload);
+            Assert.Contains(delivery.Id.ToString(), delivery.Payload);
+
+            await scope.ServiceProvider.GetRequiredService<WebhookDeliveryPass>().RunAsync(default);
+            var call = Assert.Single(factory.Webhooks.Sent);
+            Assert.Equal((delivery.Id, delivery.EventType, delivery.Payload), (call.DeliveryId, call.EventType, call.Payload));
+            var sent = await db.WebhookDeliveries.AsNoTracking().SingleAsync(d => d.Id == delivery.Id);
+            Assert.Equal((WebhookDeliveryStatus.Delivered, 1), (sent.Status, sent.Attempts));
+        }
+    }
+
+    [Fact]
+    public async Task Library_and_manage_permissions_have_distinct_write_power()
+    {
+        var owner = new ApiClient(factory);
+        await owner.SignInAsync();
+        var voiceId = await owner.CreateVoiceAsync();
+        var ordered = await ApiClient.ReadAsync(await owner.CreateSpeechAsync(voiceId, "A library test"));
+        var jobId = ordered["id"]!.ToString();
+        await owner.WaitUntilFinishedAsync(jobId);
+
+        using var basic = Connect(await Issue(owner, canCreate: true));
+        Assert.Equal(HttpStatusCode.Forbidden, (await basic.GetAsync("api/v1/speech")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await basic.GetAsync($"api/v1/speech/{jobId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await basic.PutAsJsonAsync($"api/v1/speech/{jobId}/name", new { name = "No" })).StatusCode);
+
+        using var reader = Connect(await Issue(owner, canReadLibrary: true));
+        Assert.Contains(jobId, await reader.GetStringAsync("api/v1/speech"));
+        Assert.Equal("completed", (await ApiClient.ReadAsync(await reader.GetAsync($"api/v1/speech/{jobId}")))["status"]!.ToString());
+        Assert.Equal("audio", await reader.GetStringAsync($"api/v1/speech/{jobId}/audio"));
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await reader.PutAsJsonAsync($"api/v1/speech/{jobId}/name", new { name = "No" })).StatusCode);
+
+        using var manager = Connect(await Issue(owner, canManage: true));
+        var access = await ApiClient.ReadAsync(await manager.GetAsync("api/v1/access"));
+        Assert.True(access["canReadLibrary"]!.GetValue<bool>());
+        Assert.True(access["canManage"]!.GetValue<bool>());
+        Assert.Contains(jobId, await manager.GetStringAsync("api/v1/speech"));
+        var renamed = await ApiClient.ReadAsync(await manager.PutAsJsonAsync($"api/v1/speech/{jobId}/name", new { name = "Renamed" }));
+        Assert.Equal("Renamed", renamed["name"]!.ToString());
+        Assert.Equal(HttpStatusCode.NoContent, (await manager.DeleteAsync($"api/v1/speech/{jobId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"api/v1/speech/{jobId}")).StatusCode);
+    }
+
+
+    [Fact]
+    public async Task Voicing_saved_texts_needs_library_and_checks_the_key_limit_before_starting()
+    {
+        var owner = new ApiClient(factory);
+        await owner.SignInAsync();
+        var project = await ApiClient.ReadAsync(await owner.Http.PostAsJsonAsync("api/projects", new { name = "Batch" }));
+        var projectId = project["id"]!.ToString();
+        var text = await ApiClient.ReadAsync(await owner.Http.PostAsJsonAsync(
+            $"api/projects/{projectId}/texts", new { text = "A saved batch text" }));
+        var textId = text["id"]!.ToString();
+        var voiceId = await owner.CreateVoiceAsync();
+        object order = new { textIds = new[] { textId }, voiceId, allowExternal = false };
+
+        using var creator = Connect(await Issue(owner, canCreate: true));
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await creator.PostAsJsonAsync($"api/v1/projects/{projectId}/texts/voice", order)).StatusCode);
+        await ApiClient.AssertErrorAsync(await creator.PostAsJsonAsync("api/v1/speech",
+            new { voiceId, text = "Changed through a saved text", textId }), 403, "library_scope_required");
+        using var reader = Connect(await Issue(owner, canReadLibrary: true));
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await reader.PostAsJsonAsync($"api/v1/projects/{projectId}/texts/voice", order)).StatusCode);
+
+        using var limited = Connect(await Issue(owner, canCreate: true, canReadLibrary: true, tokenLimit: 2));
+        await ApiClient.AssertErrorAsync(
+            await limited.PostAsJsonAsync($"api/v1/projects/{projectId}/texts/voice", order), 402, "api_key_token_limit");
+        Assert.Empty((await ApiClient.ReadAsync(await limited.GetAsync("api/v1/speech")))["items"]!.AsArray());
+
+        using var allowed = Connect(await Issue(owner, canCreate: true, canReadLibrary: true));
+        var jobs = await ApiClient.ReadAsync(await allowed.PostAsJsonAsync($"api/v1/projects/{projectId}/texts/voice", order));
+        Assert.Single(jobs.AsArray());
+    }
+
+
+    [Fact]
+    public async Task Concurrent_charges_cannot_pass_the_token_limit_together()
+    {
+        var owner = new ApiClient(factory);
+        await owner.SignInAsync();
+        var issued = await Issue(owner, canCreate: true, tokenLimit: 10);
+        var keyId = Guid.Parse(issued["key"]!["id"]!.ToString());
+        Guid userId;
+        await using (var lookup = factory.Services.CreateAsyncScope())
+        {
+            var db = lookup.ServiceProvider.GetRequiredService<AppDbContext>();
+            userId = (await db.ApiKeys.AsNoTracking().SingleAsync(k => k.Id == keyId)).UserId;
+        }
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 20).Select(async _ =>
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var wallet = scope.ServiceProvider.GetRequiredService<WalletService>();
+            return await wallet.ChargeAsync(userId, Guid.NewGuid(), 1, keyId, default);
+        }));
+
+        Assert.Equal(10, results.Count(result => result == LedgerResult.Applied));
+        Assert.Equal(10, results.Count(result => result == LedgerResult.KeyLimitExceeded));
+        await using var verify = factory.Services.CreateAsyncScope();
+        var key = await verify.ServiceProvider.GetRequiredService<AppDbContext>().ApiKeys.AsNoTracking()
+            .SingleAsync(k => k.Id == keyId);
+        Assert.Equal((10, 0, 10), ((int)key.TokensSpent, (int)key.TokensRefunded, (int)key.Orders));
+    }
+
+
+    [Fact]
+    public async Task Failed_webhook_attempts_are_retried_and_can_then_be_delivered()
+    {
+        var owner = new ApiClient(factory);
+        await owner.SignInAsync();
+        var issued = await Issue(owner, canCreate: true, webhookUrl: "https://hooks.example.com/retry");
+        var keyId = Guid.Parse(issued["key"]!["id"]!.ToString());
+        using var client = Connect(issued);
+        var voice = await ApiClient.ReadAsync(await UploadVoiceAsync(client));
+        var job = await ApiClient.ReadAsync(await client.PostAsJsonAsync("api/v1/speech",
+            new { voiceId = voice["id"]!.ToString(), text = "Hello" }));
+        await owner.WaitUntilFinishedAsync(job["id"]!.ToString());
+
+        factory.Webhooks.Fail = true;
+        try
+        {
+            Guid deliveryId;
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                deliveryId = (await db.WebhookDeliveries.AsNoTracking().SingleAsync(d => d.ApiKeyId == keyId)).Id;
+                await scope.ServiceProvider.GetRequiredService<WebhookDeliveryPass>().RunAsync(default);
+            }
+
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var failed = await db.WebhookDeliveries.AsNoTracking().SingleAsync(d => d.Id == deliveryId);
+                Assert.Equal((WebhookDeliveryStatus.Queued, 1), (failed.Status, failed.Attempts));
+                Assert.True(failed.NextAttemptAt > DateTimeOffset.UtcNow);
+                Assert.DoesNotContain(factory.Webhooks.Sent, call => call.DeliveryId == deliveryId);
+                await db.WebhookDeliveries.Where(d => d.Id == deliveryId)
+                    .ExecuteUpdateAsync(set => set.SetProperty(d => d.NextAttemptAt, DateTimeOffset.UtcNow.AddSeconds(-1)));
+            }
+
+            factory.Webhooks.Fail = false;
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                await scope.ServiceProvider.GetRequiredService<WebhookDeliveryPass>().RunAsync(default);
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var delivered = await db.WebhookDeliveries.AsNoTracking().SingleAsync(d => d.Id == deliveryId);
+                Assert.Equal((WebhookDeliveryStatus.Delivered, 2), (delivered.Status, delivered.Attempts));
+                Assert.Single(factory.Webhooks.Sent, call => call.DeliveryId == deliveryId);
+            }
+        }
+        finally
+        {
+            factory.Webhooks.Fail = false;
+        }
+    }
+
+    [Fact]
+    public async Task Webhook_attempts_stop_after_the_last_retry()
+    {
+        var owner = new ApiClient(factory);
+        await owner.SignInAsync();
+        var issued = await Issue(owner, canCreate: true, webhookUrl: "https://hooks.example.com/dead");
+        var keyId = Guid.Parse(issued["key"]!["id"]!.ToString());
+        using var client = Connect(issued);
+        var voice = await ApiClient.ReadAsync(await UploadVoiceAsync(client));
+        var job = await ApiClient.ReadAsync(await client.PostAsJsonAsync("api/v1/speech",
+            new { voiceId = voice["id"]!.ToString(), text = "Hello" }));
+        await owner.WaitUntilFinishedAsync(job["id"]!.ToString());
+
+        factory.Webhooks.Fail = true;
+        try
+        {
+            Guid deliveryId;
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                deliveryId = (await db.WebhookDeliveries.AsNoTracking().SingleAsync(d => d.ApiKeyId == keyId)).Id;
+            }
+
+            for (var attempt = 1; attempt <= 10; attempt++)
+            {
+                await using (var unlock = factory.Services.CreateAsyncScope())
+                {
+                    var db = unlock.ServiceProvider.GetRequiredService<AppDbContext>();
+                    await db.WebhookDeliveries.Where(d => d.Id == deliveryId)
+                        .ExecuteUpdateAsync(set => set.SetProperty(d => d.NextAttemptAt, DateTimeOffset.UtcNow.AddSeconds(-1)));
+                }
+
+                await using var scope = factory.Services.CreateAsyncScope();
+                await scope.ServiceProvider.GetRequiredService<WebhookDeliveryPass>().RunAsync(default);
+            }
+
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var dead = await db.WebhookDeliveries.AsNoTracking().SingleAsync(d => d.Id == deliveryId);
+                Assert.Equal((WebhookDeliveryStatus.Failed, 10), (dead.Status, dead.Attempts));
+                Assert.DoesNotContain(factory.Webhooks.Sent, call => call.DeliveryId == deliveryId);
+            }
+        }
+        finally
+        {
+            factory.Webhooks.Fail = false;
+        }
+    }
+
 }

@@ -20,6 +20,11 @@ internal static class Policies
     public const string Admin = "admin";
     public const string Read = "api-read";
     public const string Create = "api-create";
+    public const string Library = "api-library";
+    public const string Manage = "api-manage";
+
+    /// <summary>For stopping work: either the creator of new work or a library manager may do it.</summary>
+    public const string Control = "api-control";
 
     /// <summary>Limits what costs us money, disk space or processor time: new guests, uploads and new recordings.</summary>
     public const string Expensive = "expensive";
@@ -73,7 +78,16 @@ internal static class ApiSetup
         services.AddAuthorizationBuilder()
             .AddPolicy(Policies.Read, policy => policy.AddAuthenticationSchemes(ApiKeyAuthentication.SchemeName)
                 .RequireAuthenticatedUser())
-            .AddPolicy(Policies.Create, policy => policy.RequireClaim(ApiKeyAuthentication.CreateClaim, "true"))
+            .AddPolicy(Policies.Create, policy => policy.AddAuthenticationSchemes(ApiKeyAuthentication.SchemeName)
+                .RequireClaim(ApiKeyAuthentication.CreateClaim, "true"))
+            .AddPolicy(Policies.Library, policy => policy.AddAuthenticationSchemes(ApiKeyAuthentication.SchemeName)
+                .RequireClaim(Policies.Library, "true"))
+            .AddPolicy(Policies.Manage, policy => policy.AddAuthenticationSchemes(ApiKeyAuthentication.SchemeName)
+                .RequireClaim(Policies.Manage, "true"))
+            .AddPolicy(Policies.Control, policy => policy.AddAuthenticationSchemes(ApiKeyAuthentication.SchemeName)
+                .RequireAssertion(context =>
+                    context.User.HasClaim(ApiKeyAuthentication.CreateClaim, "true")
+                    || context.User.HasClaim(Policies.Manage, "true")))
             .AddPolicy(Policies.Admin, policy => policy.RequireAssertion(context =>
                 context.Resource is HttpContext http
                 && http.RequestServices.GetRequiredService<IOptions<AdminOptions>>().Value.IsAdmin(

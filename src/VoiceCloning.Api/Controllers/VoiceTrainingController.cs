@@ -13,9 +13,6 @@ namespace VoiceCloning.Api.Controllers;
 public sealed class VoiceTrainingController(
     VoiceTrainingService trainings, CurrentUser currentUser, IOptions<AdminOptions> admins) : ControllerBase
 {
-    /// <summary>Cloudflare lets through 100 MB. That is 30 minutes of MP3 with a lot to spare.</summary>
-    private const long MaxUploadBytes = 95 * 1024 * 1024;
-
     [HttpGet]
     public async Task<VoiceTrainingStateResponse> Get(Guid id, CancellationToken ct)
     {
@@ -26,8 +23,8 @@ public sealed class VoiceTrainingController(
     }
 
     [HttpPost]
-    [RequestSizeLimit(MaxUploadBytes)]
-    [RequestFormLimits(MultipartBodyLengthLimit = MaxUploadBytes)]
+    [RequestSizeLimit(VoiceTrainingService.MaxUploadBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = VoiceTrainingService.MaxUploadBytes)]
     [EnableRateLimiting(Policies.Expensive)]
     public async Task<AcceptedAtActionResult> Start(Guid id, [FromForm] TrainVoiceRequest request, CancellationToken ct)
     {

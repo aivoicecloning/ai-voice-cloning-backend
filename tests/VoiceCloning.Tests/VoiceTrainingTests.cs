@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
@@ -6,9 +7,12 @@ using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Configurations;
 using DotNet.Testcontainers.Containers;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using VoiceCloning.Application.Gateway;
+using VoiceCloning.Application.Identity;
 using VoiceCloning.Application.Voices;
+using VoiceCloning.Infrastructure.Persistence;
 
 namespace VoiceCloning.Tests;
 
@@ -64,6 +68,7 @@ public sealed class VoiceTrainingTests(ApiFactory factory) : IClassFixture<ApiFa
         });
         factory.Gateway.TrainingStatus = TrainingStatus.Running;
         factory.Gateway.TrainingError = null;
+        factory.Gateway.TrainingStatusError = null;
     }
 
     public async Task DisposeAsync()
@@ -133,8 +138,24 @@ public sealed class VoiceTrainingTests(ApiFactory factory) : IClassFixture<ApiFa
         Assert.Equal("queued", await GetStatusAsync(client, voiceId));
 
         factory.Gateway.TrainingError = null;
+        factory.Gateway.TrainingStatusError = null;
         await RunPassAsync();
         Assert.Equal("running", await GetStatusAsync(client, voiceId));
+    }
+
+    [Fact]
+    public async Task Lost_training_job_fails_instead_of_waiting_forever()
+    {
+        var (client, voiceId) = await SignInWithVoiceAsync();
+        await ApiClient.ReadAsync(await TrainAsync(client, voiceId));
+        await RunPassAsync();
+        factory.Gateway.TrainingStatusError = new VoiceGatewayException("not_found", isTransient: false, "Gone");
+        await RunPassAsync();
+
+        var state = await GetAsync(client, voiceId);
+        Assert.Equal("failed", state["latest"]!["status"]!.GetValue<string>());
+        Assert.Equal("training_failed", state["latest"]!["errorCode"]!.GetValue<string>());
+        Assert.True(state["isAllowed"]!.GetValue<bool>());
     }
 
     [Fact]
@@ -195,4 +216,137 @@ public sealed class VoiceTrainingTests(ApiFactory factory) : IClassFixture<ApiFa
         await using var scope = _host.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<VoiceTrainingPass>().RunAsync(default);
     }
+
+    [Fact]
+    public async Task Api_key_can_start_follow_and_cancel_training()
+    {
+        var (browser, voiceId) = await SignInWithVoiceAsync();
+        var issued = await ApiClient.ReadAsync(await browser.Http.PostAsJsonAsync("api/keys",
+            new { name = "Trainer", canCreate = true }));
+        using var client = _host.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", issued["secret"]!.ToString());
+
+        using var readOnlyClient = _host.CreateClient();
+        var readOnly = await ApiClient.ReadAsync(await browser.Http.PostAsJsonAsync("api/keys", new { name = "Reader" }));
+        readOnlyClient.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", readOnly["secret"]!.ToString());
+        Assert.Equal(403, (int)(await readOnlyClient.PostAsync(
+            $"api/v1/voices/{voiceId}/training", TrainingForm())).StatusCode);
+        Assert.Equal(403, (int)(await readOnlyClient.DeleteAsync($"api/v1/voices/{voiceId}/training")).StatusCode);
+
+        var started = await client.PostAsync($"api/v1/voices/{voiceId}/training", TrainingForm());
+        Assert.Equal(202, (int)started.StatusCode);
+        var ordered = await ApiClient.ReadAsync(started);
+        var trainingId = ordered["id"]!.ToString();
+        Assert.NotEqual(Guid.Empty, Guid.Parse(trainingId));
+        Assert.EndsWith($"api/v1/voices/{voiceId}/training", started.Headers.Location!.ToString());
+
+        var state = await ApiClient.ReadAsync(await client.GetAsync($"api/v1/voices/{voiceId}/training"));
+        Assert.Equal(trainingId, state["latest"]!["id"]!.ToString());
+        Assert.Equal("queued", state["latest"]!["status"]!.ToString());
+        Assert.Equal(204, (int)(await client.DeleteAsync($"api/v1/voices/{voiceId}/training")).StatusCode);
+        state = await ApiClient.ReadAsync(await client.GetAsync($"api/v1/voices/{voiceId}/training"));
+        Assert.Equal("cancelled", state["latest"]!["status"]!.ToString());
+    }
+
+    [Fact]
+    public async Task Training_objects_are_visible_to_the_ordering_key_library_or_manager_only()
+    {
+        var (browser, voiceId) = await SignInWithVoiceAsync();
+        var creator = Connect(browser, await IssueKeyAsync(browser, new { name = "Creator", canCreate = true }));
+        var other = Connect(browser, await IssueKeyAsync(browser, new { name = "Other", canCreate = true }));
+        var reader = Connect(browser, await IssueKeyAsync(browser, new { name = "Reader", canReadLibrary = true }));
+        var manager = Connect(browser, await IssueKeyAsync(browser, new { name = "Manager", canManage = true }));
+
+        Assert.Equal(HttpStatusCode.Accepted,
+            (await creator.PostAsync($"api/v1/voices/{voiceId}/training", TrainingForm())).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"api/v1/voices/{voiceId}/training")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await reader.GetAsync($"api/v1/voices/{voiceId}/training")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.DeleteAsync($"api/v1/voices/{voiceId}/training")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await manager.DeleteAsync($"api/v1/voices/{voiceId}/training")).StatusCode);
+        var state = await ApiClient.ReadAsync(await creator.GetAsync($"api/v1/voices/{voiceId}/training"));
+        Assert.Equal("cancelled", state["latest"]!["status"]!.ToString());
+    }
+
+    private HttpClient Connect(ApiClient browser, JsonNode issued)
+    {
+        var client = _host.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", issued["secret"]!.ToString());
+        return client;
+    }
+
+    private static async Task<JsonNode> IssueKeyAsync(ApiClient browser, object request) =>
+        await ApiClient.ReadAsync(await browser.Http.PostAsJsonAsync("api/keys", request));
+
+    [Fact]
+    public async Task Simultaneous_training_starts_do_not_produce_two_running_trainings()
+    {
+        var (browser, voiceId) = await SignInWithVoiceAsync();
+        var issued = await ApiClient.ReadAsync(await browser.Http.PostAsJsonAsync("api/keys",
+            new { name = "Trainer", canCreate = true }));
+        using var client = _host.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", issued["secret"]!.ToString());
+
+        var first = client.PostAsync($"api/v1/voices/{voiceId}/training", TrainingForm());
+        var second = client.PostAsync($"api/v1/voices/{voiceId}/training", TrainingForm());
+        var statuses = new[] { (await first).StatusCode, (await second).StatusCode };
+
+        Assert.Contains(HttpStatusCode.Accepted, statuses);
+        Assert.Contains(HttpStatusCode.Conflict, statuses);
+        Assert.DoesNotContain(HttpStatusCode.InternalServerError, statuses);
+    }
+
+    private static MultipartFormDataContent TrainingForm(bool consent = true) => new()
+    {
+        { new StringContent(consent ? "true" : "false"), "consentConfirmed" },
+        { new ByteArrayContent("recording"u8.ToArray()), "recording", "long.mp3" },
+    };
+
+
+    [Fact]
+    public async Task Simultaneous_training_starts_cannot_pass_the_plan_quota()
+    {
+        var (browser, firstVoice) = await SignInWithVoiceAsync();
+        var secondVoice = await browser.CreateVoiceAsync();
+        var issued = await ApiClient.ReadAsync(await browser.Http.PostAsJsonAsync("api/keys",
+            new { name = "Trainer", canCreate = true }));
+        using var client = _host.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", issued["secret"]!.ToString());
+
+        var first = client.PostAsync($"api/v1/voices/{firstVoice}/training", TrainingForm());
+        var second = client.PostAsync($"api/v1/voices/{secondVoice}/training", TrainingForm());
+        var statuses = new[] { (await first).StatusCode, (await second).StatusCode };
+
+        Assert.Contains(HttpStatusCode.Accepted, statuses);
+        Assert.Contains(HttpStatusCode.PaymentRequired, statuses);
+        Assert.DoesNotContain(HttpStatusCode.InternalServerError, statuses);
+    }
+
+    [Fact]
+    public async Task Completed_training_writes_a_webhook_for_the_ordering_key()
+    {
+        var (browser, voiceId) = await SignInWithVoiceAsync();
+        var issued = await ApiClient.ReadAsync(await browser.Http.PostAsJsonAsync("api/keys",
+            new { name = "Trainer", canCreate = true, webhookUrl = "https://hooks.example.com/training" }));
+        var keyId = Guid.Parse(issued["key"]!["id"]!.ToString());
+        using var client = _host.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", issued["secret"]!.ToString());
+
+        var started = await ApiClient.ReadAsync(await client.PostAsync($"api/v1/voices/{voiceId}/training", TrainingForm()));
+        var trainingId = started["id"]!.ToString();
+        await RunPassAsync();
+        var order = factory.Gateway.Trainings[^1];
+        await PutAsync(order.Adapter, "weights");
+        await PutAsync(order.Result, """{"status": "completed", "clips": 90}""");
+        factory.Gateway.TrainingStatus = TrainingStatus.Completed;
+        await RunPassAsync();
+
+        await using var scope = _host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var delivery = await db.WebhookDeliveries.AsNoTracking()
+            .SingleAsync(d => d.ApiKeyId == keyId && d.EventType == WebhookEvents.VoiceTrainingCompleted);
+        Assert.Contains($"\"trainingId\":\"{trainingId}\"", delivery.Payload);
+        Assert.Contains($"\"voiceId\":\"{voiceId}\"", delivery.Payload);
+    }
+
 }

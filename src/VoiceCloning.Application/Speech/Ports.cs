@@ -78,7 +78,7 @@ public interface IProjectRepository
 public sealed record ProjectInList(Project Project, long Version);
 
 /// <summary>Raised when another worker changed the job first.</summary>
-public sealed class ConcurrentUpdateException(Exception inner) : Exception("The record was changed concurrently.", inner);
+public sealed class ConcurrentUpdateException(Exception? inner = null) : Exception("The record was changed concurrently.", inner);
 
 /// <summary>
 /// Jobs that may only use our own engine wait separately from those that may use external services. Our engine can be

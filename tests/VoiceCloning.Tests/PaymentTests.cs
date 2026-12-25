@@ -379,18 +379,21 @@ public sealed class PaymentTests(PaidApiFactory factory) : IClassFixture<PaidApi
         await Task.WhenAll(Enumerable.Range(0, 8).Select(async _ =>
         {
             using var own = factory.Services.CreateScope();
-            Assert.True(await own.ServiceProvider.GetRequiredService<WalletService>().TryChargeAsync(Guid.Parse(user), Guid.NewGuid(), 80_000, default));
+            Assert.Equal(
+                LedgerResult.Applied,
+                await own.ServiceProvider.GetRequiredService<WalletService>().ChargeAsync(
+                    Guid.Parse(user), Guid.NewGuid(), 80_000, null, default));
         }));
 
         Assert.Equal(SignUpBonus + MonthlyTokens - 640_000, await client.GetBalanceAsync());
         var wallet = scope.ServiceProvider.GetRequiredService<WalletService>();
         var job = Guid.NewGuid();
         // 60,000 of the subscription and 1,000 of the bonus, and back.
-        Assert.True(await wallet.TryChargeAsync(Guid.Parse(user), job, 61_000, default));
+        Assert.Equal(LedgerResult.Applied, await wallet.ChargeAsync(Guid.Parse(user), job, 61_000, null, default));
         Assert.Equal(SignUpBonus - 1000, await client.GetBalanceAsync());
-        Assert.False(await wallet.TryChargeAsync(Guid.Parse(user), Guid.NewGuid(), SignUpBonus, default));
-        await wallet.RefundAsync(Guid.Parse(user), job, default);
-        await wallet.RefundAsync(Guid.Parse(user), job, default);
+        Assert.Equal(LedgerResult.InsufficientFunds, await wallet.ChargeAsync(Guid.Parse(user), Guid.NewGuid(), SignUpBonus, null, default));
+        await wallet.RefundAsync(Guid.Parse(user), job, null, default);
+        await wallet.RefundAsync(Guid.Parse(user), job, null, default);
         Assert.Equal(SignUpBonus + 60_000, await client.GetBalanceAsync());
     }
 

@@ -41,6 +41,11 @@ public static class DependencyInjection
 
         services.AddHttpClient(GoogleTokenVerifier.ClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
         services.AddHttpClient(TelegramTokenVerifier.ClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
+        services.AddHttpClient(WebhookSender.ClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(10);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("VoiceCloning-Webhook/1.0");
+        }).ConfigurePrimaryHttpMessageHandler(WebhookSender.CreateHandler);
 
         return services
             .AddPersistence(configuration)
@@ -49,6 +54,7 @@ public static class DependencyInjection
             .AddSingleton<ITrainingFiles, TrainingFiles>()
             .AddSingleton<IAudioNormalizer, FfmpegAudioNormalizer>()
             .AddSingleton<ISupportMailer, SmtpSupportMailer>()
+            .AddSingleton<IWebhookSender, WebhookSender>()
             .AddSingleton<ISpeechQueue, RabbitMqSpeechQueue>()
             .AddSingleton<IGoogleTokenVerifier, GoogleTokenVerifier>()
             .AddSingleton<ITelegramTokenVerifier, TelegramTokenVerifier>()
@@ -61,6 +67,7 @@ public static class DependencyInjection
             .AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<AppDbContext>())
             .AddScoped<IUserRepository, UserRepository>()
             .AddScoped<IApiKeyRepository, ApiKeyRepository>()
+            .AddScoped<IWebhookDeliveryRepository, WebhookDeliveryRepository>()
             .AddScoped<IVoiceRepository, VoiceRepository>()
             .AddScoped<IVoiceTrainingRepository, VoiceTrainingRepository>()
             .AddScoped<ISpeechJobRepository, SpeechJobRepository>()

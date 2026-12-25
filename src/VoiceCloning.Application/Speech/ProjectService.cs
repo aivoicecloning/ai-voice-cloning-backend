@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using VoiceCloning.Application.Billing;
 using VoiceCloning.Application.Common;
+using VoiceCloning.Application.Identity;
 using VoiceCloning.Domain.Speech;
 
 namespace VoiceCloning.Application.Speech;
@@ -13,7 +14,7 @@ public sealed record TextWithRecordings(ProjectText Text, IReadOnlyList<SpeechJo
 
 public sealed class ProjectService(
     IProjectRepository projects, ISpeechJobRepository jobs, SpeechService speech, WalletService wallet, PlanService plans, IUnitOfWork unitOfWork,
-    IOptions<SpeechOptions> options, TimeProvider clock)
+    IOptions<SpeechOptions> options, TimeProvider clock, ApiKeyContext apiKeys, IApiKeyRepository apiKeyStore)
 {
     private const int MaxNameLength = 60;
 
@@ -156,10 +157,13 @@ public sealed class ProjectService(
         }
 
         await speech.RequireFreeSlotAsync(userId, ct);
-        if (await wallet.GetBalanceAsync(userId, ct) < texts.Sum(text => text.Text.Length))
+        var cost = texts.Sum(text => text.Text.Length);
+        if (await wallet.GetBalanceAsync(userId, ct) < cost)
         {
             throw new AppException(ErrorKind.PaymentRequired, "insufficient_tokens", "Not enough tokens.");
         }
+
+        await RequireKeyTokensAsync(userId, cost, ct);
 
         List<SpeechJob> jobs = [];
         foreach (var text in texts)
@@ -181,6 +185,25 @@ public sealed class ProjectService(
 
     /// <summary>The recordings must be deleted before.</summary>
     public Task DeleteAllAsync(Guid userId, CancellationToken ct) => projects.DeleteAllAsync(userId, ct);
+
+    /// <summary>
+    /// A batch must not stop after its first recordings when the key limit is already too small. The charge of every
+    /// recording is still atomic, because other requests of the same key can spend tokens at the same time.
+    /// </summary>
+    private async Task RequireKeyTokensAsync(Guid userId, int cost, CancellationToken ct)
+    {
+        if (apiKeys.Key is not { TokenLimit: { } limit } contextKey)
+        {
+            return;
+        }
+
+        var key = await apiKeyStore.FindByIdAsync(contextKey.Id, ct);
+        if (key?.UserId != userId || key.TokensSpent - key.TokensRefunded + cost > limit)
+        {
+            throw new AppException(
+                ErrorKind.PaymentRequired, "api_key_token_limit", "The token limit of this API key is used up.");
+        }
+    }
 
     private async Task<Project> GetAsync(Guid id, Guid userId, CancellationToken ct) =>
         await projects.FindAsync(id, userId, ct) ?? throw AppException.NotFound("Project");

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using VoiceCloning.Application.Billing;
 using VoiceCloning.Application.Common;
 using VoiceCloning.Application.Gateway;
+using VoiceCloning.Application.Identity;
 using VoiceCloning.Application.Voices;
 using VoiceCloning.Domain.Speech;
 
@@ -19,7 +20,7 @@ public sealed record CreateSpeechCommand(
 public sealed class SpeechService(
     ISpeechJobRepository jobs, IProjectRepository projects, VoiceService voices, WalletService wallet, PlanService plans, LanguageCatalog languages,
     SpeechJobPublisher publisher, IFileStorage files, IUnitOfWork unitOfWork, IOptions<SpeechOptions> options, TimeProvider clock,
-    ILogger<SpeechService> logger)
+    ApiKeyContext apiKeys, ILogger<SpeechService> logger)
 {
     private const int MaxPageSize = 50;
 
@@ -58,17 +59,27 @@ public sealed class SpeechService(
             ? await projects.FindAsync(projectId, userId, ct) ?? throw AppException.NotFound("Project")
             : await projects.GetDefaultAsync(userId, clock.GetUtcNow(), ct);
 
+        if (command.TextId is not null && apiKeys.Key is { CanReadLibrary: false })
+        {
+            throw new AppException(
+                ErrorKind.Forbidden, "library_scope_required", "The key cannot use saved library texts.");
+        }
+
         var voice = await voices.GetAvailableAsync(command.VoiceId, userId, ct);
         var text = await TakeTextAsync(project.Id, command.TextId, words, ct);
         var language = command.Language ?? voice.Language;
         var number = await jobs.GetNextNumberAsync(text.Id, language, ct);
         var job = SpeechJob.Create(
             userId, text, voice.Id, voice.Name, language, number, command.AllowExternal,
-            cost: words.Length, clock.GetUtcNow());
+            cost: words.Length, clock.GetUtcNow(), apiKeys.Key?.Id);
 
-        if (!await wallet.TryChargeAsync(userId, job.Id, job.Cost, ct))
+        switch (await wallet.ChargeAsync(userId, job.Id, job.Cost, job.ApiKeyId, ct))
         {
-            throw new AppException(ErrorKind.PaymentRequired, "insufficient_tokens", "Not enough tokens.");
+            case LedgerResult.KeyLimitExceeded:
+                throw new AppException(
+                    ErrorKind.PaymentRequired, "api_key_token_limit", "The token limit of this API key is used up.");
+            case LedgerResult.InsufficientFunds:
+                throw new AppException(ErrorKind.PaymentRequired, "insufficient_tokens", "Not enough tokens.");
         }
 
         await SaveOrRefundAsync(job, ct);
@@ -245,7 +256,7 @@ public sealed class SpeechService(
         }
         catch
         {
-            await wallet.RefundAsync(job.UserId, job.Id, CancellationToken.None);
+            await wallet.RefundAsync(job.UserId, job.Id, job.ApiKeyId, CancellationToken.None);
             throw;
         }
     }

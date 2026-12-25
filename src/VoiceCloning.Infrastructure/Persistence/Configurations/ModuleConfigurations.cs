@@ -33,7 +33,23 @@ internal sealed class ApiKeyConfiguration : IEntityTypeConfiguration<ApiKey>
         builder.Property(k => k.Name).HasMaxLength(60);
         builder.Property(k => k.Prefix).HasMaxLength(12);
         builder.Property(k => k.Digest).HasMaxLength(64);
+        builder.Property(k => k.WebhookUrl).HasMaxLength(1024);
         builder.HasIndex(k => k.Digest).IsUnique();
+    }
+}
+
+internal sealed class WebhookDeliveryConfiguration : IEntityTypeConfiguration<WebhookDelivery>
+{
+    public void Configure(EntityTypeBuilder<WebhookDelivery> builder)
+    {
+        builder.ToTable("webhook_deliveries", "identity");
+        builder.Property(d => d.EventType).HasMaxLength(50);
+        builder.Property(d => d.Payload).HasMaxLength(10_000);
+        builder.Property(d => d.Status).HasConversion<string>().HasMaxLength(20);
+        // A revoked key must not make its events reach the receiver afterwards.
+        builder.HasOne<ApiKey>().WithMany().HasForeignKey(d => d.ApiKeyId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(d => new { d.Status, d.NextAttemptAt });
+        builder.HasIndex(d => new { d.UserId, d.CreatedAt });
     }
 }
 

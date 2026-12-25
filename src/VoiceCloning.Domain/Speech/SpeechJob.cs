@@ -6,6 +6,9 @@ public sealed class SpeechJob
 
     public Guid Id { get; private set; }
     public Guid UserId { get; private set; }
+
+    /// <summary>The key that ordered the recording. Null for recordings made in the studio.</summary>
+    public Guid? ApiKeyId { get; private set; }
     public Guid ProjectId { get; private set; }
     public Guid TextId { get; private set; }
 
@@ -50,11 +53,12 @@ public sealed class SpeechJob
 
     public static SpeechJob Create(
         Guid userId, ProjectText text, Guid voiceId, string voiceName, string language, int number, bool allowExternal, int cost,
-        DateTimeOffset now) =>
+        DateTimeOffset now, Guid? apiKeyId = null) =>
         new()
         {
             Id = Guid.CreateVersion7(),
             UserId = userId,
+            ApiKeyId = apiKeyId,
             ProjectId = text.ProjectId,
             TextId = text.Id,
             Source = text,

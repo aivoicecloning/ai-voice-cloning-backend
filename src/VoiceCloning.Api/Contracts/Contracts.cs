@@ -27,10 +27,10 @@ public sealed class TrainVoiceRequest
     public bool ConsentConfirmed { get; init; }
 }
 
-public sealed record VoiceTrainingResponse(VoiceTrainingStatus Status, string? ErrorCode, DateTimeOffset CreatedAt)
+public sealed record VoiceTrainingResponse(Guid Id, VoiceTrainingStatus Status, string? ErrorCode, DateTimeOffset CreatedAt)
 {
     public static VoiceTrainingResponse From(VoiceTraining training) =>
-        new(training.Status, training.ErrorCode, training.CreatedAt);
+        new(training.Id, training.Status, training.ErrorCode, training.CreatedAt);
 }
 
 /// <param name="IsAllowed">The person may start a training now.</param>

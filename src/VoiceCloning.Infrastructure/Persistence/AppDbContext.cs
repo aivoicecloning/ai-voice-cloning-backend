@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using VoiceCloning.Application.Common;
 using VoiceCloning.Application.Speech;
 using VoiceCloning.Domain.Analytics;
@@ -20,6 +21,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
+    public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
     public DbSet<Voice> Voices => Set<Voice>();
     public DbSet<VoiceTraining> VoiceTrainings => Set<VoiceTraining>();
     public DbSet<SpeechJob> SpeechJobs => Set<SpeechJob>();
@@ -45,6 +47,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             await SaveChangesAsync(ct);
         }
         catch (DbUpdateConcurrencyException exception)
+        {
+            throw new ConcurrentUpdateException(exception);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             throw new ConcurrentUpdateException(exception);
         }

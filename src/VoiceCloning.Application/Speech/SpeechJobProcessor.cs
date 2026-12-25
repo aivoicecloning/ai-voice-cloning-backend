@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using VoiceCloning.Application.Billing;
 using VoiceCloning.Application.Common;
 using VoiceCloning.Application.Gateway;
+using VoiceCloning.Application.Identity;
 using VoiceCloning.Application.Voices;
 using VoiceCloning.Domain.Speech;
 
@@ -12,7 +13,7 @@ namespace VoiceCloning.Application.Speech;
 /// <summary>Runs one queued job. Duplicate deliveries are harmless: only one worker can start a job.</summary>
 public sealed class SpeechJobProcessor(
     ISpeechJobRepository jobs, VoiceService voices, IVoiceGateway gateway, WalletService wallet, IFileStorage files,
-    ITrainingFiles trainingFiles,
+    ITrainingFiles trainingFiles, WebhookService webhooks,
     IUnitOfWork unitOfWork, IOptions<SpeechOptions> options, TimeProvider clock, ILogger<SpeechJobProcessor> logger)
 {
     /// <summary>A recording may wait long for its turn at the engine.</summary>
@@ -81,6 +82,14 @@ public sealed class SpeechJobProcessor(
         var audioKey = $"speech/{job.UserId}/{job.Id}";
         await files.SaveAsync(audioKey, new MemoryStream(speech.Audio), ct);
         job.Complete(audioKey, speech.ContentType, speech.UsedFallback, clock.GetUtcNow());
+        await webhooks.NotifyAsync(job.ApiKeyId, job.UserId, WebhookEvents.SpeechCompleted, new
+        {
+            jobId = job.Id,
+            projectId = job.ProjectId,
+            status = "completed",
+            language = job.Language,
+            cost = job.Cost,
+        }, ct);
         await unitOfWork.SaveChangesAsync(ct);
     }
 
@@ -110,8 +119,17 @@ public sealed class SpeechJobProcessor(
         else
         {
             // Refund before the final status: if the process dies in between, the refund is not lost.
-            await wallet.RefundAsync(job.UserId, job.Id, ct);
+            await wallet.RefundAsync(job.UserId, job.Id, job.ApiKeyId, ct);
             job.Fail(errorCode, clock.GetUtcNow());
+            await webhooks.NotifyAsync(job.ApiKeyId, job.UserId, WebhookEvents.SpeechFailed, new
+            {
+                jobId = job.Id,
+                projectId = job.ProjectId,
+                status = "failed",
+                language = job.Language,
+                cost = job.Cost,
+                errorCode = job.ErrorCode,
+            }, ct);
         }
 
         await unitOfWork.SaveChangesAsync(ct);
