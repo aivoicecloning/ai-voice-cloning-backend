@@ -1,3 +1,4 @@
+using VoiceCloning.Application.Gateway;
 using System.Reflection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc;
@@ -58,6 +59,9 @@ public sealed class DependencyInjectionTests
         }
 
         Assert.Same(provider.GetRequiredService<AppDbContext>(), provider.GetRequiredService<IUnitOfWork>());
+        Assert.NotSame(provider.GetRequiredService<IUnitOfWork>(), other.ServiceProvider.GetRequiredService<IUnitOfWork>());
+        Assert.Same(provider.GetRequiredService<ILanguageCatalog>(), other.ServiceProvider.GetRequiredService<ILanguageCatalog>());
+        Assert.Equal(gateways, provider.GetRequiredService<ITrainingGateway>().IsEnabled);
         var key = provider.GetRequiredService<ICurrentApiKey>();
         Assert.Same(key, provider.GetRequiredService<IApiKeyContextWriter>());
         Assert.NotSame(key, other.ServiceProvider.GetRequiredService<ICurrentApiKey>());
