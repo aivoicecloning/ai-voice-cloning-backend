@@ -75,9 +75,11 @@ internal sealed class ApiClient(WebApplicationFactory<Program> factory)
 
 internal static class TestAudio
 {
-    public static byte[] CreateWav(int seconds)
+    public static byte[] CreateWav(int seconds) => CreateWav(seconds, rate: 8000, _ => 0);
+
+    /// <param name="sample">The value from -1 to 1 by the number of the sample.</param>
+    public static byte[] CreateWav(int seconds, int rate, Func<int, double> sample)
     {
-        const int rate = 8000;
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
         var size = seconds * rate * 2;
@@ -93,7 +95,7 @@ internal static class TestAudio
         writer.Write((short)16);
         writer.Write("data"u8);
         writer.Write(size);
-        writer.Write(new byte[size]);
+        for (var i = 0; i < seconds * rate; i++) writer.Write((short)Math.Round(sample(i) * short.MaxValue));
         return stream.ToArray();
     }
 }
