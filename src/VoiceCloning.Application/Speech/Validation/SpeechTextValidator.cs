@@ -3,11 +3,6 @@ using VoiceCloning.Application.Common;
 
 namespace VoiceCloning.Application.Speech;
 
-internal interface ISpeechTextValidator
-{
-    string ValidateText(string text);
-}
-
 internal sealed class SpeechTextValidator(IOptions<SpeechOptions> options) : ISpeechTextValidator
 {
     private int MaxCharacters => options.Value.MaxCharacters;

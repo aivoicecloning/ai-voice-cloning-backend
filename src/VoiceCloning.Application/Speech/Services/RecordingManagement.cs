@@ -3,24 +3,6 @@ using VoiceCloning.Domain.Speech;
 
 namespace VoiceCloning.Application.Speech;
 
-public interface IRecordingManagement
-{
-    Task<SpeechJob> RenameAsync(Guid jobId, Guid userId, string name, CancellationToken ct);
-    Task DeleteAsync(Guid jobId, Guid userId, CancellationToken ct);
-}
-
-internal interface IProjectRecordings
-{
-    Task DeleteProjectAsync(Guid projectId, CancellationToken ct);
-    Task DeleteTextAsync(Guid textId, CancellationToken ct);
-    Task MoveAsync(IReadOnlyCollection<Guid> textIds, ProjectText target, CancellationToken ct);
-}
-
-public interface IRecordingCleanup
-{
-    Task DeleteAllAsync(Guid userId, CancellationToken ct);
-}
-
 internal sealed class RecordingManagement(
     IRecordingMaintenanceRepository jobs, IRecordingQueries recordings, IFileStorage files, IUnitOfWork unitOfWork, TimeProvider clock)
     : IRecordingManagement, IProjectRecordings, IRecordingCleanup

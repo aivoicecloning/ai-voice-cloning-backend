@@ -5,16 +5,6 @@ using VoiceCloning.Domain.Speech;
 
 namespace VoiceCloning.Application.Speech;
 
-/// <param name="Again">Also voices the texts that already have recordings.</param>
-public sealed record VoiceTextsCommand(
-    IReadOnlyList<Guid> TextIds, Guid VoiceId, string? Language, bool AllowExternal, bool Again);
-
-public interface IProjectVoiceOrdering
-{
-    Task<IReadOnlyList<SpeechJob>> VoiceTextsAsync(
-        Guid id, Guid userId, VoiceTextsCommand command, CancellationToken ct);
-}
-
 internal sealed class ProjectVoiceOrdering(
     IProjectLookup lookup, ISpeechSubmission speech, ISpeechCapacityPolicy capacity, IWalletReader wallet,
     IPlanService plans, IApiKeyAllowance allowance) : IProjectVoiceOrdering

@@ -3,11 +3,6 @@ using VoiceCloning.Application.Common;
 
 namespace VoiceCloning.Application.Speech;
 
-internal interface ISpeechCapacityPolicy
-{
-    Task RequireFreeSlotAsync(Guid userId, CancellationToken ct);
-}
-
 internal sealed class SpeechCapacityPolicy(ISpeechJobRepository jobs, IPlanService plans) : ISpeechCapacityPolicy
 {
     public async Task RequireFreeSlotAsync(Guid userId, CancellationToken ct)

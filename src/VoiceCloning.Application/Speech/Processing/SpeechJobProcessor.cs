@@ -8,11 +8,6 @@ using VoiceCloning.Domain.Speech;
 
 namespace VoiceCloning.Application.Speech;
 
-public interface ISpeechJobProcessor
-{
-    Task ProcessAsync(Guid jobId, CancellationToken ct);
-}
-
 /// <summary>Runs one queued job. Duplicate deliveries are harmless: only one worker can start a job.</summary>
 internal sealed class SpeechJobProcessor(
     IRecordingRepository jobs, IVoiceReader voices, ISpeechGateway gateway, ISpeechFailureHandler failures, IFileStorage files,

@@ -5,8 +5,6 @@ using VoiceCloning.Domain.Speech;
 
 namespace VoiceCloning.Application.Speech;
 
-public interface ISpeechJobRecovery : IBackgroundPass;
-
 /// <summary>
 /// The database is the source of truth and the broker only speeds things up. This pass republishes jobs whose message
 /// was lost or delayed for a retry, and rescues jobs whose worker crashed.

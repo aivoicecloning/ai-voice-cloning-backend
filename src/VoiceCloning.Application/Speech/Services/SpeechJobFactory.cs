@@ -6,11 +6,6 @@ using VoiceCloning.Domain.Speech;
 
 namespace VoiceCloning.Application.Speech;
 
-internal interface ISpeechJobFactory
-{
-    Task<SpeechJob> PrepareAsync(Guid userId, CreateSpeechCommand command, CancellationToken ct);
-}
-
 internal sealed class SpeechJobFactory(
     ISpeechJobRepository jobs, IProjectRepository projects, IProjectTextRepository texts, IVoiceReader voices,
     ILanguageCatalog languages, ISpeechTextValidator validator, ICurrentApiKey apiKeys, TimeProvider clock) : ISpeechJobFactory
