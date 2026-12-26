@@ -7,13 +7,6 @@ using VoiceCloning.Application.Identity;
 
 namespace VoiceCloning.Infrastructure.Identity;
 
-public sealed class TelegramOptions
-{
-    public const string Section = "Telegram";
-
-    public string ClientId { get; init; } = "";
-}
-
 internal sealed class TelegramTokenVerifier(
     IHttpClientFactory clients, IOptions<TelegramOptions> options, TimeProvider clock,
     ILogger<TelegramTokenVerifier> logger) : ITelegramTokenVerifier

@@ -11,13 +11,6 @@ using VoiceCloning.Application.Identity;
 
 namespace VoiceCloning.Infrastructure.Identity;
 
-public sealed class GoogleOptions
-{
-    public const string Section = "Google";
-
-    public string ClientId { get; init; } = "";
-}
-
 internal sealed class GoogleTokenVerifier(
     IHttpClientFactory clients, IOptions<GoogleOptions> options, ILogger<GoogleTokenVerifier> logger)
     : IGoogleTokenVerifier

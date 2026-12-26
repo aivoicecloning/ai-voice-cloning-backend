@@ -8,14 +8,6 @@ using VoiceCloning.Infrastructure.Persistence;
 
 namespace VoiceCloning.Infrastructure.Presets;
 
-public sealed class PresetOptions
-{
-    public const string Section = "Presets";
-
-    /// <summary>A folder with voices.json and the WAV files it names.</summary>
-    public string Directory { get; init; } = "presets";
-}
-
 /// <summary>Adds the built-in voices that are missing from the database.</summary>
 public sealed class PresetVoiceSeeder(
     AppDbContext db, IFileStorage files, IOptions<PresetOptions> options, TimeProvider clock,
