@@ -6,39 +6,6 @@ using VoiceCloning.Domain.Identity;
 
 namespace VoiceCloning.Application.Billing;
 
-public sealed record Checkout(Guid OrderId, Uri Url);
-
-/// <param name="Email">
-/// For the receipt. Asked from people whose account has no email or has one the payment system refuses.
-/// </param>
-/// <param name="Currency">The main one of the package when missing.</param>
-public sealed record NewOrder(string PackageId, string? Currency, string? Email, string? Locale, string? PromoCode, Uri ReturnUrl);
-
-public enum OrderState
-{
-    Pending,
-    Paid,
-
-    /// <summary>The last attempt to pay was refused. The person can try again.</summary>
-    Refused,
-}
-
-/// <param name="IsTest">The order waits to be confirmed without money.</param>
-public sealed record OrderView(OrderState State, int Tokens, bool IsTest);
-
-public interface IOrderService
-{
-    Task<IReadOnlyList<TokenPackage>> GetPackagesAsync(CancellationToken ct);
-    Task<Checkout> CreateAsync(User user, NewOrder request, CancellationToken ct);
-    Task<OrderView> GetAsync(Guid orderId, Guid userId, CancellationToken ct);
-    Task ConfirmTestPaymentAsync(Guid orderId, Guid userId, CancellationToken ct);
-}
-
-public interface IPaymentNotificationHandler
-{
-    Task HandleAsync(GatewayNotification notification, CancellationToken ct);
-}
-
 internal sealed class OrderService(
     IPaymentOrderRepository orders, IPaymentProvider payments, IPurchaseBilling wallet,
     ISubscriptionPayments subscriptions, IUnitOfWork unitOfWork,

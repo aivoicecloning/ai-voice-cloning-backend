@@ -4,29 +4,6 @@ using VoiceCloning.Domain.Billing;
 
 namespace VoiceCloning.Application.Billing;
 
-/// <param name="TokensLeft">In this month.</param>
-/// <param name="RefillsAt">When the tokens become full again without another payment.</param>
-public sealed record SubscriptionView(
-    string PackageId, int MonthlyTokens, int TokensLeft, DateTimeOffset? RefillsAt, DateTimeOffset PaidUntil, bool IsCanceled);
-
-public interface ISubscriptionReader
-{
-    Task<SubscriptionView?> FindAsync(Guid userId, CancellationToken ct);
-}
-
-public interface ISubscriptionCancellation
-{
-    Task CancelAsync(Guid userId, CancellationToken ct);
-}
-
-public interface ISubscriptionPayments
-{
-    Task<bool> WillBePaidAgainAsync(Guid userId, CancellationToken ct);
-    Task PayAsync(PaymentOrder order, Guid subscriptionId, SubscriptionPayment payment, CancellationToken ct);
-    Task MarkCanceledAsync(Guid subscriptionId, CancellationToken ct);
-    Task RevokeAsync(Guid subscriptionId, Guid paymentId, CancellationToken ct);
-}
-
 internal sealed class SubscriptionService(
     ISubscriptionRepository subscriptions, IPaymentProvider payments, TimeProvider clock, ILogger<SubscriptionService> logger)
     : ISubscriptionReader, ISubscriptionCancellation, ISubscriptionPayments

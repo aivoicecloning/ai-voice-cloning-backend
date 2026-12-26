@@ -3,39 +3,6 @@ using VoiceCloning.Application.Common;
 
 namespace VoiceCloning.Application.Billing;
 
-/// <summary>What a person may do besides spending tokens. The defaults are for those who have not paid.</summary>
-public sealed record PlanLimits
-{
-    public int Voices { get; init; } = 2;
-
-    /// <summary>With the default one.</summary>
-    public int Projects { get; init; } = 3;
-
-    /// <summary>How many recordings can be made at the same time.</summary>
-    public int ActiveJobs { get; init; } = 1;
-
-    /// <summary>Several texts can be voiced by one request.</summary>
-    public bool SeveralTexts { get; init; }
-
-    /// <summary>How many voices can be trained in 30 days.</summary>
-    public int Trainings { get; init; }
-
-    public PlanLimits Join(PlanLimits other) => new()
-    {
-        Voices = Math.Max(Voices, other.Voices),
-        Projects = Math.Max(Projects, other.Projects),
-        ActiveJobs = Math.Max(ActiveJobs, other.ActiveJobs),
-        SeveralTexts = SeveralTexts || other.SeveralTexts,
-        Trainings = Math.Max(Trainings, other.Trainings),
-    };
-}
-
-public interface IPlanService
-{
-    Task<PlanLimits> GetLimitsAsync(Guid userId, CancellationToken ct);
-    Task RequireSeveralTextsAsync(Guid userId, CancellationToken ct);
-}
-
 /// <summary>
 /// Limits stop only something new from being added. What was made with a better plan stays when the plan is over.
 /// </summary>
