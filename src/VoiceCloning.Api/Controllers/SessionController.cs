@@ -6,6 +6,7 @@ using VoiceCloning.Api.Infrastructure;
 using VoiceCloning.Application.Billing;
 using VoiceCloning.Application.Identity;
 using VoiceCloning.Application.Speech;
+using VoiceCloning.Application.Voices;
 using VoiceCloning.Domain.Identity;
 
 namespace VoiceCloning.Api.Controllers;
@@ -14,7 +15,7 @@ namespace VoiceCloning.Api.Controllers;
 [Route("api/session")]
 public sealed class SessionController(
     ICurrentUser currentUser, IAccountService accounts, IWalletReader wallet,
-    ISubscriptionReader subscriptions, IOptions<SpeechOptions> speech, IOptions<AdminOptions> admin) : ControllerBase
+    ISubscriptionReader subscriptions, ITrainingAccessReader training, IOptions<SpeechOptions> speech, IOptions<AdminOptions> admin) : ControllerBase
 {
     /// <summary>Returns 204 when the visitor has no session yet, so that reading a page never creates an account.</summary>
     [HttpGet]
@@ -70,7 +71,12 @@ public sealed class SessionController(
         return NoContent();
     }
 
-    private async Task<SessionResponse> ToResponseAsync(User user, CancellationToken ct) => new(
-        user.IsGuest, user.Email, user.DisplayName, await wallet.GetBalanceAsync(user.Id, ct),
-        speech.Value.MaxCharacters, admin.Value.IsAdmin(user.Email), await subscriptions.FindAsync(user.Id, ct));
+    private async Task<SessionResponse> ToResponseAsync(User user, CancellationToken ct)
+    {
+        var access = user.IsGuest ? new TrainingAccess(false, []) : await training.GetAsync(user.Id, ct);
+        return new SessionResponse(
+            user.IsGuest, user.Email, user.DisplayName, await wallet.GetBalanceAsync(user.Id, ct),
+            speech.Value.MaxCharacters, admin.Value.IsAdmin(user.Email), await subscriptions.FindAsync(user.Id, ct),
+            user.Id, access.Included, access.ActiveVoiceIds);
+    }
 }

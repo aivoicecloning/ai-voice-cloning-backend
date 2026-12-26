@@ -84,6 +84,8 @@ public sealed class VoiceTrainingTests(ApiFactory factory) : IClassFixture<ApiFa
         Assert.True((await GetAsync(client, voiceId))["isAllowed"]!.GetValue<bool>());
         var ordered = await ApiClient.ReadAsync(await TrainAsync(client, voiceId));
         Assert.Equal("queued", ordered["status"]!.GetValue<string>());
+        var session = await ApiClient.ReadAsync(await client.Http.GetAsync("api/session"));
+        Assert.Equal(voiceId.ToString(), Assert.Single(session["activeTrainingVoiceIds"]!.AsArray())!.GetValue<string>());
         await ApiClient.AssertErrorAsync(await TrainAsync(client, voiceId), 409, "training_in_progress");
 
         await RunPassAsync();
@@ -99,6 +101,7 @@ public sealed class VoiceTrainingTests(ApiFactory factory) : IClassFixture<ApiFa
         var state = await GetAsync(client, voiceId);
         Assert.Equal("completed", state["latest"]!["status"]!.GetValue<string>());
         Assert.False(state["isAllowed"]!.GetValue<bool>());
+        Assert.Equal("training_limit_reached", state["unavailableCode"]!.GetValue<string>());
         await ApiClient.AssertErrorAsync(await TrainAsync(client, voiceId), 402, "training_limit_reached");
         // The long recording of a person is not kept.
         Assert.False((await _internet.GetAsync(order.Recording)).IsSuccessStatusCode);

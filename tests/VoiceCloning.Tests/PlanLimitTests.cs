@@ -39,6 +39,10 @@ public sealed class PlanLimitTests(LimitedApiFactory factory) : IClassFixture<Li
             await BuyAsync(package);
         }
 
+        var session = await ApiClient.ReadAsync(await _client.Http.GetAsync("api/session"));
+        Assert.Equal(package is not null, session["trainingIncluded"]!.GetValue<bool>());
+        Assert.Empty(session["activeTrainingVoiceIds"]!.AsArray());
+
         for (var number = 0; number < voices; number++)
         {
             await _client.CreateVoiceAsync();

@@ -18,12 +18,11 @@ public sealed class VoiceTrainingController(
     {
         var user = await currentUser.GetSignedInAsync(ct);
         var state = await trainings.GetAsync(id, user.Id, IsUnlimited(user), ct);
-        return new VoiceTrainingStateResponse(
-            state.IsAllowed, state.Latest is { } latest ? VoiceTrainingResponse.From(latest) : null);
+        return VoiceTrainingStateResponse.From(state);
     }
 
     [HttpPost]
-    [RequestSizeLimit(UploadLimits.Training)]
+    [RequestSizeLimit(UploadLimits.TrainingRequest)]
     [RequestFormLimits(MultipartBodyLengthLimit = UploadLimits.Training)]
     [EnableRateLimiting(Policies.Expensive)]
     public async Task<AcceptedAtActionResult> Start(Guid id, [FromForm] TrainVoiceRequest request, CancellationToken ct)

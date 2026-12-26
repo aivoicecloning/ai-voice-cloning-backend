@@ -10,7 +10,7 @@ namespace VoiceCloning.Api.Contracts;
 
 public sealed record SessionResponse(
     bool IsGuest, string? Email, string? DisplayName, int Balance, int MaxCharacters, bool IsAdmin,
-    SubscriptionView? Subscription);
+    SubscriptionView? Subscription, Guid AccountId, bool TrainingIncluded, IReadOnlyList<Guid> ActiveTrainingVoiceIds);
 
 /// <summary>One of the two. Google gives an ID token to its own offer and an access token to our button.</summary>
 public sealed record GoogleSignInRequest(string? IdToken, string? AccessToken);
@@ -35,10 +35,10 @@ public sealed record VoiceTrainingResponse(Guid Id, VoiceTrainingStatus Status, 
 }
 
 /// <param name="IsAllowed">The person may start a training now.</param>
-public sealed record VoiceTrainingStateResponse(bool IsAllowed, VoiceTrainingResponse? Latest)
+public sealed record VoiceTrainingStateResponse(bool IsAllowed, VoiceTrainingResponse? Latest, string? UnavailableCode)
 {
     public static VoiceTrainingStateResponse From(VoiceTrainingState state) =>
-        new(state.IsAllowed, state.Latest is { } training ? VoiceTrainingResponse.From(training) : null);
+        new(state.IsAllowed, state.Latest is { } training ? VoiceTrainingResponse.From(training) : null, state.UnavailableCode);
 }
 
 public sealed class CreateVoiceRequest

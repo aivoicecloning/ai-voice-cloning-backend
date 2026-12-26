@@ -8,7 +8,7 @@ using VoiceCloning.Domain.Voices;
 namespace VoiceCloning.Application.Voices;
 
 /// <param name="IsAllowed">The person may start a training now.</param>
-public sealed record VoiceTrainingState(bool IsAllowed, VoiceTraining? Latest);
+public sealed record VoiceTrainingState(bool IsAllowed, VoiceTraining? Latest, string? UnavailableCode);
 
 public interface IVoiceTrainingService
 {
@@ -36,10 +36,13 @@ internal sealed class VoiceTrainingService(
             throw AppException.NotFound("Training");
         }
 
-        return new VoiceTrainingState(
-            files.IsEnabled && gateway.IsEnabled && (isUnlimited || await HasQuotaAsync(
-                userId, (await plans.GetLimitsAsync(userId, ct)).Trainings, ct)),
-            latest);
+        if (!files.IsEnabled || !gateway.IsEnabled)
+        {
+            return new VoiceTrainingState(false, latest, "training_unavailable");
+        }
+
+        var allowed = isUnlimited || await HasQuotaAsync(userId, (await plans.GetLimitsAsync(userId, ct)).Trainings, ct);
+        return new VoiceTrainingState(allowed, latest, allowed ? null : "training_limit_reached");
     }
 
     public async Task<VoiceTraining> StartAsync(

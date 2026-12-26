@@ -8,6 +8,11 @@ namespace VoiceCloning.Infrastructure.Persistence.Repositories;
 
 internal sealed class VoiceTrainingRepository(AppDbContext db) : IVoiceTrainingRepository
 {
+    public async Task<IReadOnlyList<Guid>> ActiveVoiceIdsAsync(Guid userId, CancellationToken ct) =>
+        await db.VoiceTrainings.Where(t => t.UserId == userId &&
+            (t.Status == VoiceTrainingStatus.Queued || t.Status == VoiceTrainingStatus.Running))
+            .Select(t => t.VoiceId).ToListAsync(ct);
+
     public Task<VoiceTraining?> FindLatestAsync(Guid voiceId, CancellationToken ct) => db.VoiceTrainings
         .Where(t => t.VoiceId == voiceId).OrderByDescending(t => t.CreatedAt).FirstOrDefaultAsync(ct);
 

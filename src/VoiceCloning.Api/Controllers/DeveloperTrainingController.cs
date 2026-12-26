@@ -22,7 +22,7 @@ public sealed class DeveloperTrainingController(
 
     [HttpPost("voices/{id:guid}/training")]
     [Authorize(Policy = Policies.Create)]
-    [RequestSizeLimit(UploadLimits.Training)]
+    [RequestSizeLimit(UploadLimits.TrainingRequest)]
     [RequestFormLimits(MultipartBodyLengthLimit = UploadLimits.Training)]
     [EnableRateLimiting(Policies.Expensive)]
     public async Task<AcceptedAtActionResult> StartTraining(Guid id, [FromForm] TrainVoiceRequest request, CancellationToken ct)

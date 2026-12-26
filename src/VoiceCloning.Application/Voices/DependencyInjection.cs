@@ -12,6 +12,7 @@ internal static class VoicesDependencyInjection
             .AddScoped<VoiceDeletion>()
             .AddScoped<IVoiceDeletion>(sp => sp.GetRequiredService<VoiceDeletion>())
             .AddScoped<IVoiceCleanup>(sp => sp.GetRequiredService<VoiceDeletion>())
+            .AddScoped<ITrainingAccessReader, TrainingAccessReader>()
             .AddScoped<IVoiceTrainingService, VoiceTrainingService>()
             .AddScoped<ITrainingCleanup, TrainingCleanup>()
             .AddScoped<IVoiceTrainingPass, VoiceTrainingPass>();

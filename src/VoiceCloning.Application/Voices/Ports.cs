@@ -14,6 +14,7 @@ public interface IVoiceRepository
 
 public interface IVoiceTrainingRepository
 {
+    Task<IReadOnlyList<Guid>> ActiveVoiceIdsAsync(Guid userId, CancellationToken ct);
     Task<VoiceTraining?> FindLatestAsync(Guid voiceId, CancellationToken ct);
     Task<IReadOnlyList<VoiceTraining>> ListAsync(Guid voiceId, CancellationToken ct);
     Task<IReadOnlyList<VoiceTraining>> ListUnfinishedAsync(CancellationToken ct);
