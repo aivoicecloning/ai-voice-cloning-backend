@@ -5,38 +5,6 @@ using VoiceCloning.Domain.Support;
 
 namespace VoiceCloning.Application.Support;
 
-public interface ISupportRepository
-{
-    void Add(SupportMessage message);
-    void Remove(SupportMessage message);
-    Task<SupportMessage?> FindAsync(Guid id, CancellationToken ct);
-    Task<int> CountSinceAsync(Guid userId, DateTimeOffset since, CancellationToken ct);
-    Task<IReadOnlyList<SupportMessage>> ListOfAsync(Guid userId, CancellationToken ct);
-    Task<IReadOnlyList<SupportMessage>> ListNewestAsync(int count, CancellationToken ct);
-    Task<IReadOnlyList<SupportMessage>> ListUnannouncedAsync(int count, CancellationToken ct);
-}
-
-/// <param name="Email">Needed when the account has none.</param>
-public sealed record NewSupportMessage(string Subject, string Text, string? Email, IReadOnlyList<Stream> Images);
-
-public static class SupportLimits
-{
-    public const int MaxImages = 5;
-    public const int MaxImageBytes = 10 * 1024 * 1024;
-}
-
-public interface ISupportService
-{
-    Task SendAsync(User user, NewSupportMessage message, CancellationToken ct);
-    Task<IReadOnlyList<SupportMessage>> ListAsync(CancellationToken ct);
-    Task<(Stream Content, string Type)> OpenImageAsync(Guid messageId, int index, CancellationToken ct);
-}
-
-public interface ISupportCleanup
-{
-    Task DeleteAllAsync(Guid userId, CancellationToken ct);
-}
-
 internal sealed class SupportService(
     ISupportRepository messages, IFileStorage files, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<SupportService> logger)
     : ISupportService, ISupportCleanup

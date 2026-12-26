@@ -4,16 +4,6 @@ using VoiceCloning.Domain.Support;
 
 namespace VoiceCloning.Application.Support;
 
-public interface ISupportMailer
-{
-    /// <summary>False while no mailbox is set up. Messages wait until it is.</summary>
-    bool IsReady { get; }
-
-    Task SendAsync(SupportMessage message, CancellationToken ct);
-}
-
-public interface ISupportNotifier : IBackgroundPass;
-
 /// <summary>Tells the support by email about new messages. What could not be sent is sent on the next pass.</summary>
 internal sealed class SupportNotifier(
     ISupportRepository messages, ISupportMailer mailer, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<SupportNotifier> logger)

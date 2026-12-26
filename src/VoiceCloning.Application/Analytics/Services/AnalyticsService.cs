@@ -4,60 +4,6 @@ using VoiceCloning.Domain.Analytics;
 
 namespace VoiceCloning.Application.Analytics;
 
-public interface IAnalyticsCleanup
-{
-    Task DeleteAllForUserAsync(Guid userId, CancellationToken ct);
-}
-
-public interface IAnalyticsRepository : IAnalyticsCleanup
-{
-    void Add(AnalyticsEvent analyticsEvent);
-    Task<AnalyticsSummary> SummarizeAsync(AnalyticsPeriod period, CancellationToken ct);
-    Task<AnalyticsUsersSummary> SummarizeUsersAsync(
-        AnalyticsPeriod period, AnalyticsUsersFilter filter, CancellationToken ct);
-}
-
-public sealed record TrackEventCommand(
-    string Name, string Path, string? Locale, string? Referrer, Guid VisitorId, Guid? UserId, string? Email,
-    string? IpAddress, string? Country);
-
-public sealed record NamedCount(string Name, int Count);
-
-public sealed record DailyCount(DateOnly Date, int Visitors, int PageViews);
-
-public sealed record AnalyticsSummary(
-    IReadOnlyList<DailyCount> Days, IReadOnlyList<NamedCount> Events, IReadOnlyList<NamedCount> Pages,
-    IReadOnlyList<NamedCount> Referrers);
-
-public sealed record AnalyticsPeriod(DateTimeOffset From, DateTimeOffset ToExclusive);
-
-public sealed record AnalyticsUsersFilter(string? User, string? Ip, string? Country, string? Tool);
-
-public sealed record AnalyticsUserRow(
-    Guid ActorId, string? Email, string? IpAddress, string? Country, int PageViews, int Events,
-    IReadOnlyList<NamedCount> Tools, DateTimeOffset FirstSeen, DateTimeOffset LastSeen);
-
-public sealed record AnalyticsUsersSummary(
-    IReadOnlyList<AnalyticsUserRow> Rows, int Total, IReadOnlyList<NamedCount> Countries,
-    IReadOnlyList<NamedCount> Tools);
-
-public static class AnalyticsTools
-{
-    public static readonly string[] Names = ["voice_created", "speech_created"];
-}
-
-public interface IAnalyticsTracker
-{
-    Task TrackAsync(TrackEventCommand command, CancellationToken ct);
-}
-
-public interface IAnalyticsQueries
-{
-    Task<AnalyticsSummary> SummarizeAsync(int days, DateOnly? from, DateOnly? to, CancellationToken ct);
-    Task<AnalyticsUsersSummary> SummarizeUsersAsync(
-        int days, DateOnly? from, DateOnly? to, AnalyticsUsersFilter filter, CancellationToken ct);
-}
-
 internal sealed partial class AnalyticsService(IAnalyticsRepository events, IUnitOfWork unitOfWork, TimeProvider clock)
     : IAnalyticsTracker, IAnalyticsQueries
 {
