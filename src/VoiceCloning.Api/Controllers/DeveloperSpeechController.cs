@@ -6,14 +6,9 @@ using VoiceCloning.Api.Infrastructure;
 using VoiceCloning.Application.Identity;
 using VoiceCloning.Application.Speech;
 using VoiceCloning.Domain.Speech;
+using VoiceCloning.Api.Contracts;
 
 namespace VoiceCloning.Api.Controllers;
-
-public sealed record SpeechOrder(Guid VoiceId, [Required] string Text, string? Language, Guid? ProjectId, Guid? TextId);
-public sealed record RecordingInfo(Guid Id, SpeechJobStatus Status, string Language, int Cost, string? ErrorCode)
-{
-    public static RecordingInfo From(SpeechJob job) => new(job.Id, job.Status, job.Language, job.Cost, job.ErrorCode);
-}
 
 [Tags("Developer")]
 public sealed class DeveloperSpeechController(
