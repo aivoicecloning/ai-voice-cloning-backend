@@ -1,10 +1,5 @@
 namespace VoiceCloning.Application.Gateway;
 
-public interface ILanguageCatalog
-{
-    Task<GatewayCapabilities> GetAsync(CancellationToken ct);
-}
-
 /// <summary>Keeps the supported languages in memory, because they change only when the gateway is redeployed.</summary>
 internal sealed class LanguageCatalog(IGatewayCapabilities gateway, TimeProvider clock) : ILanguageCatalog, IDisposable
 {

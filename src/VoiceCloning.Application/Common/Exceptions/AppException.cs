@@ -1,16 +1,5 @@
 namespace VoiceCloning.Application.Common;
 
-public enum ErrorKind
-{
-    Validation,
-    Unauthorized,
-    PaymentRequired,
-    Forbidden,
-    NotFound,
-    Conflict,
-    Unavailable,
-}
-
 /// <summary>An expected failure. The code is stable and is what clients translate for the user.</summary>
 public sealed class AppException(ErrorKind kind, string code, string message) : Exception(message)
 {

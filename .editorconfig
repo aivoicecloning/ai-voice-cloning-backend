@@ -1,0 +1,9 @@
+root = true
+
+[*.cs]
+# Folders group files by role. Namespaces stop at the module.
+dotnet_style_namespace_match_folder = false
+dotnet_diagnostic.IDE0005.severity = warning
+
+[**/Migrations/*.cs]
+generated_code = true
