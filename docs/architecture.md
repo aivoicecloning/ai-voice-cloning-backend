@@ -4,9 +4,30 @@ Domain owns entities and their invariants. Application defines use cases and the
 Infrastructure contains EF Core, messaging, storage, mail and external service clients.
 The API and worker reference Infrastructure to assemble their hosts.
 
-Keep related contracts and implementations together in their feature folder. The public surface consists of
-use cases, data types and adapter contracts. Internal contracts such as `ISpeechSubmission` serve callers
-inside Application. Ordinary entities, commands, results, settings and pure functions need no DI wrapper.
+The public surface consists of use cases, data types and adapter contracts. Internal contracts such as
+`ISpeechSubmission` serve callers inside Application. Ordinary entities, commands, results, settings and pure
+functions need no DI wrapper.
+
+## File layout
+
+Every top-level type of Application, Api and Infrastructure has its own file with the name of the type. Private nested
+types stay with their owner. The feature module is the main folder of Application. Inside it files are grouped by role:
+
+| Folder | Contents |
+| --- | --- |
+| `Abstractions/` | Interfaces that Application itself implements |
+| `Abstractions/Ports/` | Interfaces that Infrastructure implements: repositories, queue, external services |
+| `Contracts/` | Commands, results, enums, events and exceptions of the ports |
+| `Services/` | Implementations of the use cases |
+| `Policies/`, `Processing/`, `Validation/`, `Training/` | Implementations with a narrower role, where a module has them |
+| root of the module | `DependencyInjection.cs` and `*Options.cs` |
+
+`Common` has no ports. Its shared parts are in `Abstractions/`, `Exceptions/` and `Models/`. Api keeps request and response
+types in `Contracts/<module>/`. Create a folder only when there is something to put into it.
+
+Namespaces stop at the module: `Speech/Services/ProjectService.cs` belongs to `VoiceCloning.Application.Speech`.
+Folders help people to find a file, a namespace marks the boundary of a module. Repeating the folders in it would only
+add usings. `SourceLayoutTests` checks the layout.
 
 ## Module boundaries
 

@@ -5,8 +5,10 @@ and `AddWorker`. The application entry point delegates to each module's `Depende
 
 ## Adding a service
 
-1. Identify the operations needed by the consumer. Define a contract in the owning module and an internal
-   implementation. Use separate contracts when clients have distinct responsibilities.
+1. Identify the operations needed by the consumer. Define an interface in `Abstractions/` of the owning module, or in
+   `Abstractions/Ports/` when Infrastructure implements it. Put commands and results into `Contracts/` and the internal
+   implementation into `Services/` or a folder with a narrower role. Every type gets its own file, see
+   [file layout](architecture.md#file-layout). Use separate interfaces when clients have distinct responsibilities.
 2. Register the implementation in the module. Register external adapters in Infrastructure. The API owns
    request-specific HTTP abstractions such as `ICurrentUser`.
 3. Inject the interface in the constructor. For a dependency needed by only one MVC action, use
