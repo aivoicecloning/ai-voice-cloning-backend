@@ -1,10 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using VoiceCloning.Application.Billing;
-using VoiceCloning.Domain.Billing;
 using VoiceCloning.Infrastructure.Persistence;
 
 namespace VoiceCloning.Tests;

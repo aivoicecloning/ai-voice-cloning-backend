@@ -1,5 +1,3 @@
-using VoiceCloning.Domain.Billing;
-
 namespace VoiceCloning.Application.Billing;
 
 /// <param name="Months">For how many months one payment pays, zero for a single purchase.</param>

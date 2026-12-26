@@ -1,5 +1,3 @@
-using VoiceCloning.Domain.Billing;
-
 namespace VoiceCloning.Application.Billing;
 
 /// <param name="PaidUntil">Missing when the notification is about a refund.</param>

@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Options;
 using RabbitMQ.Client;
 using VoiceCloning.Application.Speech;
 

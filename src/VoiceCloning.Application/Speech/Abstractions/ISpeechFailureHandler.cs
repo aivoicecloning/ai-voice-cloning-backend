@@ -1,8 +1,3 @@
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using VoiceCloning.Application.Billing;
-using VoiceCloning.Application.Common;
-using VoiceCloning.Application.Identity;
 using VoiceCloning.Domain.Speech;
 
 namespace VoiceCloning.Application.Speech;

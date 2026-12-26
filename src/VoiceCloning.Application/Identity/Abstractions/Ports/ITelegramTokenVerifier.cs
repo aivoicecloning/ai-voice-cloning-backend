@@ -1,5 +1,3 @@
-using VoiceCloning.Domain.Identity;
-
 namespace VoiceCloning.Application.Identity;
 
 public interface ITelegramTokenVerifier

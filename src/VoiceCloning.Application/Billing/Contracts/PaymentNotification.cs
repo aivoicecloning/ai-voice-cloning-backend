@@ -1,5 +1,3 @@
-using VoiceCloning.Domain.Billing;
-
 namespace VoiceCloning.Application.Billing;
 
 /// <param name="Refund">Missing when the notification says that the order is paid.</param>

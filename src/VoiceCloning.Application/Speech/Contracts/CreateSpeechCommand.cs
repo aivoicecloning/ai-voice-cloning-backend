@@ -1,8 +1,3 @@
-using Microsoft.Extensions.Logging;
-using VoiceCloning.Application.Billing;
-using VoiceCloning.Application.Common;
-using VoiceCloning.Domain.Speech;
-
 namespace VoiceCloning.Application.Speech;
 
 /// <param name="Language">Language to speak in; null means the language of the voice.</param>

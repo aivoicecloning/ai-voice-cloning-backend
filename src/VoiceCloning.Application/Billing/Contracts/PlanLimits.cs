@@ -1,6 +1,3 @@
-using Microsoft.Extensions.Options;
-using VoiceCloning.Application.Common;
-
 namespace VoiceCloning.Application.Billing;
 
 /// <summary>What a person may do besides spending tokens. The defaults are for those who have not paid.</summary>

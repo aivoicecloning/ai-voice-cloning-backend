@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
-using VoiceCloning.Api.Infrastructure;
 using VoiceCloning.Application.Billing;
 using VoiceCloning.Application.Identity;
 using VoiceCloning.Application.Speech;

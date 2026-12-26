@@ -1,5 +1,3 @@
-using VoiceCloning.Domain.Voices;
-
 namespace VoiceCloning.Application.Voices;
 
 /// <summary>Files that a rented GPU can reach through links that expire.</summary>

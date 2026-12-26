@@ -1,7 +1,3 @@
-using Microsoft.Extensions.Logging;
-using VoiceCloning.Application.Common;
-using VoiceCloning.Domain.Billing;
-
 namespace VoiceCloning.Application.Billing;
 
 /// <param name="TokensLeft">In this month.</param>
