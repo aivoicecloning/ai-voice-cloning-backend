@@ -5,14 +5,6 @@ using VoiceCloning.Domain.Identity;
 
 namespace VoiceCloning.Application.Identity;
 
-public interface IAccountService
-{
-    Task<User> CreateGuestAsync(CancellationToken ct);
-    Task<User> SignInWithGoogleAsync(
-        string? idToken, string? accessToken, Guid? currentUserId, CancellationToken ct);
-    Task<User> SignInWithTelegramAsync(string idToken, Guid? currentUserId, CancellationToken ct);
-}
-
 internal sealed class AccountService(
     IUserRepository users, IGoogleTokenVerifier google, ITelegramTokenVerifier telegram, ISignUpBonus wallet,
     IVoiceOwnership voices, IUnitOfWork unitOfWork, TimeProvider clock) : IAccountService

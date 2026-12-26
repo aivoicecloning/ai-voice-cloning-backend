@@ -5,29 +5,6 @@ using VoiceCloning.Domain.Identity;
 
 namespace VoiceCloning.Application.Identity;
 
-public interface IApiKeyRepository
-{
-    Task<IReadOnlyList<ApiKey>> ListAsync(Guid userId, CancellationToken ct);
-    Task<bool> TryAddAsync(ApiKey key, int limit, CancellationToken ct);
-    Task<ApiKey?> FindAsync(string digest, CancellationToken ct);
-    Task<ApiKey?> FindByIdAsync(Guid id, CancellationToken ct);
-    Task<bool> DeleteAsync(Guid userId, Guid id, CancellationToken ct);
-}
-
-public interface IApiKeyService
-{
-    Task<IReadOnlyList<ApiKey>> ListAsync(Guid userId, CancellationToken ct);
-    Task<(ApiKey Key, string Secret)> IssueAsync(
-        Guid userId, string name, bool canCreate, bool canReadLibrary, bool canManage, long? tokenLimit,
-        string? webhookUrl, CancellationToken ct);
-    Task RevokeAsync(Guid userId, Guid id, CancellationToken ct);
-}
-
-public interface IApiKeyAuthenticator
-{
-    Task<ApiKey?> AuthenticateAsync(string secret, CancellationToken ct);
-}
-
 internal sealed class ApiKeyService(IApiKeyRepository keys, TimeProvider clock) : IApiKeyService, IApiKeyAuthenticator
 {
     private const string Prefix = "avc_";

@@ -3,15 +3,6 @@ using VoiceCloning.Application.Common;
 
 namespace VoiceCloning.Application.Identity;
 
-public sealed class RetentionOptions
-{
-    public const string Section = "Retention";
-
-    public int GuestDays { get; init; } = 30;
-}
-
-public interface IGuestRetention : IBackgroundPass;
-
 /// <summary>Deletes guests and their voice samples after the promised retention period.</summary>
 internal sealed class GuestRetention(
     IUserRepository users, IUserDataEraser eraser, IOptions<RetentionOptions> options, TimeProvider clock) : IGuestRetention
