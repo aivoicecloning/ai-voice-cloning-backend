@@ -3,16 +3,6 @@ using VoiceCloning.Domain.Voices;
 
 namespace VoiceCloning.Application.Voices;
 
-public interface IVoiceDeletion
-{
-    Task DeleteAsync(Guid voiceId, Guid userId, CancellationToken ct);
-}
-
-public interface IVoiceCleanup
-{
-    Task DeleteAllAsync(Guid userId, CancellationToken ct);
-}
-
 internal sealed class VoiceDeletion(
     IVoiceRepository voices, IFileStorage files, ITrainingCleanup trainings, IUnitOfWork unitOfWork) : IVoiceDeletion, IVoiceCleanup
 {

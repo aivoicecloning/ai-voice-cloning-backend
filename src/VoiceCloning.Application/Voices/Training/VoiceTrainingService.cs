@@ -7,17 +7,6 @@ using VoiceCloning.Domain.Voices;
 
 namespace VoiceCloning.Application.Voices;
 
-/// <param name="IsAllowed">The person may start a training now.</param>
-public sealed record VoiceTrainingState(bool IsAllowed, VoiceTraining? Latest, string? UnavailableCode);
-
-public interface IVoiceTrainingService
-{
-    Task<VoiceTrainingState> GetAsync(Guid voiceId, Guid userId, bool isUnlimited, CancellationToken ct);
-    Task<VoiceTraining> StartAsync(
-        Guid voiceId, Guid userId, Stream recording, bool consentConfirmed, bool isUnlimited, CancellationToken ct);
-    Task CancelAsync(Guid voiceId, Guid userId, CancellationToken ct);
-}
-
 /// <summary>What a person does with the training of a voice. The work itself goes on in <see cref="VoiceTrainingPass"/>.</summary>
 internal sealed class VoiceTrainingService(
     IVoiceRepository voices, IVoiceTrainingRepository trainings, ITrainingFiles files, ITrainingGateway gateway,

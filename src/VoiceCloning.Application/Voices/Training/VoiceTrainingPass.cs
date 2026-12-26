@@ -7,8 +7,6 @@ using VoiceCloning.Domain.Voices;
 
 namespace VoiceCloning.Application.Voices;
 
-public interface IVoiceTrainingPass : IBackgroundPass;
-
 /// <summary>
 /// Moves every unfinished training one step on: orders it, looks how it is going, takes the result. All state is in the
 /// database, so a restart of the worker loses nothing and the rented GPU works on meanwhile.

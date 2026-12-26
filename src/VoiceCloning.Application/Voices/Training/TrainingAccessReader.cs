@@ -2,13 +2,6 @@ using VoiceCloning.Application.Billing;
 
 namespace VoiceCloning.Application.Voices;
 
-public sealed record TrainingAccess(bool Included, IReadOnlyList<Guid> ActiveVoiceIds);
-
-public interface ITrainingAccessReader
-{
-    Task<TrainingAccess> GetAsync(Guid userId, CancellationToken ct);
-}
-
 internal sealed class TrainingAccessReader(IPlanService plans, IVoiceTrainingRepository trainings) : ITrainingAccessReader
 {
     public async Task<TrainingAccess> GetAsync(Guid userId, CancellationToken ct)

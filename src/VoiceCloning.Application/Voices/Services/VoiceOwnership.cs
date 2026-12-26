@@ -2,11 +2,6 @@ using VoiceCloning.Application.Common;
 
 namespace VoiceCloning.Application.Voices;
 
-public interface IVoiceOwnership
-{
-    Task TransferAllAsync(Guid fromUserId, Guid toUserId, CancellationToken ct);
-}
-
 internal sealed class VoiceOwnership(IVoiceRepository voices, IUnitOfWork unitOfWork) : IVoiceOwnership
 {
     public async Task TransferAllAsync(Guid fromUserId, Guid toUserId, CancellationToken ct)

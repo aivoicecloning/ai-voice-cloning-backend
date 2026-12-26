@@ -7,14 +7,6 @@ using VoiceCloning.Domain.Voices;
 
 namespace VoiceCloning.Application.Voices;
 
-public sealed record CreateVoiceCommand(
-    Guid UserId, string Name, string Language, Stream Recording, string? Transcript, bool ConsentConfirmed);
-
-public interface IVoiceCreator
-{
-    Task<Voice> CreateAsync(CreateVoiceCommand command, CancellationToken ct);
-}
-
 internal sealed class VoiceCreator(
     IVoiceRepository voices, IFileStorage files, IAudioNormalizer normalizer, ILanguageCatalog languages,
     IPlanService plans, IUnitOfWork unitOfWork, IOptions<VoiceOptions> options, TimeProvider clock,
