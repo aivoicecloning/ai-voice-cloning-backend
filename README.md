@@ -64,8 +64,12 @@ gives two separate accounts.
 
 The database is the source of truth. If a message or a worker is lost, the recovery pass publishes the job again.
 
-Jobs whose owner has not allowed external services wait in a queue of their own, because our own engine may be slow and
-must not hold up the others.
+A worker asks the voice gateway how many recordings can be made at once and takes that many. The others wait in the
+queue, the same one for everybody. Once a minute the worker marks in the database that it is still making a recording. If
+it is silent for four minutes, the recording goes back to the queue.
+
+Our own engines always come first. Whether a sample may go to an external service after they have failed is saved in the
+account, so every application follows the same rule. Orders with an API key never use external services.
 
 ## Several servers
 
@@ -100,7 +104,8 @@ Set through environment variables, `__` separates the levels.
 | `Telegram__ClientId` | Telegram sign-in, the numeric bot id; disabled when empty |
 | `Admin__Emails__0` | Who can see the analytics summary |
 | `Billing__TestPaymentsEnabled` | Orders are confirmed without money. Never enable in production |
-| `RabbitMq__OwnConcurrency`, `RabbitMq__ExternalConcurrency` | Jobs one worker runs at the same time, without and with external services allowed |
+| `RabbitMq__CapacityPeriod` | How often a worker asks how many recordings can be made at once, 10 seconds by default |
+| `Speech__HeartbeatEvery`, `Speech__AbandonedAfter` | How often a worker says that it is alive, and after what silence its recordings go back to the queue |
 | `ConnectionStrings__Redis` | Request limits common for all copies of the API; counted in memory when empty |
 | `RateLimits__ApiPerMinute` | Read and key verification requests per IP, 240 by default. Uploads, new keys and speech orders share the existing expensive request limit |
 | `PaymentGateway__BaseUrl`, `__ApiKey`, `__SigningSecret` | The service that takes payments, see [docs/payments.md](docs/payments.md). Without it nothing can be bought |

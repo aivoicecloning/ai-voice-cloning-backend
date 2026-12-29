@@ -20,7 +20,7 @@ public sealed class SpeechController(
         var user = await currentUser.GetSignedInAsync(ct);
         var job = await ordering.CreateAsync(
             user.Id, new CreateSpeechCommand(
-                request.VoiceId, request.Text, request.Language, request.AllowExternal, request.ProjectId,
+                request.VoiceId, request.Text, request.Language, request.AllowExternal ?? user.AllowsExternal, request.ProjectId,
                 request.TextId), ct);
         return AcceptedAtAction(nameof(Get), new { id = job.Id }, SpeechResponse.From(job));
     }

@@ -333,6 +333,9 @@ namespace VoiceCloning.Infrastructure.Persistence.Migrations
                         .HasMaxLength(320)
                         .HasColumnType("character varying(320)");
 
+                    b.Property<DateTimeOffset?>("ExternalAllowedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("GoogleSubject")
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
@@ -472,6 +475,19 @@ namespace VoiceCloning.Infrastructure.Persistence.Migrations
                     b.HasIndex("ProjectId", "CreatedAt");
 
                     b.ToTable("project_texts", "speech");
+                });
+
+            modelBuilder.Entity("VoiceCloning.Domain.Speech.SpeechHeartbeat", b =>
+                {
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("SeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("JobId");
+
+                    b.ToTable("job_heartbeats", "speech");
                 });
 
             modelBuilder.Entity("VoiceCloning.Domain.Speech.SpeechJob", b =>
@@ -775,6 +791,15 @@ namespace VoiceCloning.Infrastructure.Persistence.Migrations
                     b.HasOne("VoiceCloning.Domain.Speech.Project", null)
                         .WithMany()
                         .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("VoiceCloning.Domain.Speech.SpeechHeartbeat", b =>
+                {
+                    b.HasOne("VoiceCloning.Domain.Speech.SpeechJob", null)
+                        .WithOne()
+                        .HasForeignKey("VoiceCloning.Domain.Speech.SpeechHeartbeat", "JobId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

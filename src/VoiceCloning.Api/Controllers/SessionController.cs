@@ -54,6 +54,15 @@ public sealed class SessionController(
         return await ToResponseAsync(user, ct);
     }
 
+    /// <summary>Whether voice samples and texts may go to third-party services when our own engines fail.</summary>
+    [HttpPut("external-consent")]
+    public async Task<SessionResponse> AllowExternal(ExternalConsentRequest request, CancellationToken ct)
+    {
+        var user = await currentUser.GetSignedInAsync(ct);
+        await accounts.AllowExternalAsync(user, request.IsAllowed, ct);
+        return await ToResponseAsync(user, ct);
+    }
+
     [HttpDelete]
     public async Task<NoContentResult> SignOutUser()
     {
@@ -77,6 +86,6 @@ public sealed class SessionController(
         return new SessionResponse(
             user.IsGuest, user.Email, user.DisplayName, await wallet.GetBalanceAsync(user.Id, ct),
             speech.Value.MaxCharacters, admin.Value.IsAdmin(user.Email), await subscriptions.FindAsync(user.Id, ct),
-            user.Id, access.Included, access.ActiveVoiceIds);
+            user.Id, access.Included, access.ActiveVoiceIds, user.AllowsExternal);
     }
 }

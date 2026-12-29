@@ -18,6 +18,9 @@ public sealed class SpeechOptions
     /// <summary>A job waiting for this long is published again even when the queue is not empty.</summary>
     public TimeSpan RepublishAfter { get; init; } = TimeSpan.FromHours(1);
 
-    /// <summary>A running job untouched for this long is considered abandoned by a crashed worker.</summary>
-    public TimeSpan AbandonedAfter { get; init; } = TimeSpan.FromMinutes(20);
+    /// <summary>How often a worker says that it is still making its recordings.</summary>
+    public TimeSpan HeartbeatEvery { get; init; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>A job whose worker has been silent for this long goes back to the queue. Several signs may get lost.</summary>
+    public TimeSpan AbandonedAfter { get; init; } = TimeSpan.FromMinutes(4);
 }

@@ -12,6 +12,15 @@ Without an address the built-in stub is used.
 
 What voices speak and what a text can be translated into. Languages are ISO 639-1 codes.
 
+## `GET /v1/capacity`
+
+```json
+{ "recordings": 2 }
+```
+
+How many recordings can be made at once now. The backend asks every few seconds, starts that many and keeps the rest in its
+queue.
+
 ## `POST /v1/translations`
 
 ```json
@@ -31,7 +40,7 @@ Answers `{ "text": "Привет" }`. Text that is already in the target languag
 | `sample` | WAV recording of the voice, 5 to 30 seconds, mono |
 | `sampleTranscript` | What is said in the recording; may be empty |
 | `adapterUrl` | Optional link to the trained voice; an engine that cannot use it speaks by the sample |
-| `allowExternal` | `true` when the user agreed to processing by third-party services |
+| `allowExternal` | `true` when the user agreed to processing by third-party services. They are used only after our own engines have failed |
 
 Answers with the audio itself and its `Content-Type`. The header `X-Used-Fallback: true` means that a backup engine was
 used and the voice may differ slightly.

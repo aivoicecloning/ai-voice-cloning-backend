@@ -9,7 +9,7 @@ internal sealed class SpeechJobPublisher(ISpeechDispatchRepository jobs, ISpeech
     {
         try
         {
-            await queue.EnqueueAsync(job.AllowExternal ? SpeechLane.External : SpeechLane.Own, job.Id, ct);
+            await queue.EnqueueAsync(job.Id, ct);
         }
         catch
         {

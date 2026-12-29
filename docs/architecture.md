@@ -48,7 +48,8 @@ first. Recordings must be removed before their projects and training files befor
    before submitting the first job. Each job still has its own atomic charge.
 2. `SpeechJobFactory` prepares the source text and job. `SpeechOrdering` charges the wallet, saves the text and job
    together, then publishes. Failed persistence triggers a refund. A broker failure leaves durable work for recovery.
-3. The consumer claims a queued job through optimistic concurrency. `SpeechFailureHandler` handles both worker failures
+3. The consumer takes as many jobs as `IGatewayCapacity` allows and marks them alive every minute through
+   `ISpeechHeartbeat`, in a table of its own so that the row version of the job stays the same. It claims a queued job through optimistic concurrency. `SpeechFailureHandler` handles both worker failures
    and abandoned jobs. Refunds precede a terminal failure. Webhook events are staged before saving the related status.
 4. Recording reads check ownership and the key's access before opening a stream. A basic key may only read its own
    work. Library and management policies remain distinct from permission to spend tokens.

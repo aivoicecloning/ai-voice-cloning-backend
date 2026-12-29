@@ -75,6 +75,7 @@ public static class DependencyInjection
             .AddScoped<IRecordingRepository>(sp => sp.GetRequiredService<SpeechJobRepository>())
             .AddScoped<IRecordingMaintenanceRepository>(sp => sp.GetRequiredService<SpeechJobRepository>())
             .AddScoped<ISpeechDispatchRepository>(sp => sp.GetRequiredService<SpeechJobRepository>())
+            .AddScoped<ISpeechHeartbeat, SpeechHeartbeatRepository>()
             .AddScoped<ProjectRepository>()
             .AddScoped<IProjectRepository>(sp => sp.GetRequiredService<ProjectRepository>())
             .AddScoped<IProjectTextRepository>(sp => sp.GetRequiredService<ProjectRepository>())
@@ -124,6 +125,7 @@ public static class DependencyInjection
         {
             return services.AddSingleton<StubVoiceGateway>()
                 .AddSingleton<IGatewayCapabilities>(sp => sp.GetRequiredService<StubVoiceGateway>())
+                .AddSingleton<IGatewayCapacity>(sp => sp.GetRequiredService<StubVoiceGateway>())
                 .AddSingleton<ISpeechGateway>(sp => sp.GetRequiredService<StubVoiceGateway>())
                 .AddSingleton<ITrainingGateway, DisabledTrainingGateway>();
         }
@@ -136,6 +138,7 @@ public static class DependencyInjection
         });
         return services.AddSingleton<HttpVoiceGateway>()
             .AddSingleton<IGatewayCapabilities>(sp => sp.GetRequiredService<HttpVoiceGateway>())
+            .AddSingleton<IGatewayCapacity>(sp => sp.GetRequiredService<HttpVoiceGateway>())
             .AddSingleton<ISpeechGateway>(sp => sp.GetRequiredService<HttpVoiceGateway>())
             .AddSingleton<ITrainingGateway>(sp => sp.GetRequiredService<HttpVoiceGateway>());
     }

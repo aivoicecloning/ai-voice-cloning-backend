@@ -6,9 +6,6 @@ public sealed class RabbitMqOptions
 
     public Uri Uri { get; init; } = new("amqp://guest:guest@localhost:5672");
 
-    /// <summary>How many jobs of our own engine one worker runs at the same time.</summary>
-    public ushort OwnConcurrency { get; init; } = 2;
-
-    /// <summary>How many jobs that may use external services one worker runs at the same time.</summary>
-    public ushort ExternalConcurrency { get; init; } = 4;
+    /// <summary>How often a worker asks the voice gateway how many recordings can be made at once.</summary>
+    public TimeSpan CapacityPeriod { get; init; } = TimeSpan.FromSeconds(10);
 }

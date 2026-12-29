@@ -17,8 +17,7 @@ internal sealed class SpeechJobRecovery(
     public async Task RunAsync(CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        var abandoned = await jobs.ListStaleAsync(
-            SpeechJobStatus.Running, now - options.Value.AbandonedAfter, BatchSize, ct);
+        var abandoned = await jobs.ListAbandonedAsync(now - options.Value.AbandonedAfter, BatchSize, ct);
         foreach (var job in abandoned)
         {
             await failures.RecoverAbandonedAsync(job, ct);
@@ -26,10 +25,7 @@ internal sealed class SpeechJobRecovery(
 
         var published = await PublishAsync(
             await jobs.ListUnpublishedAsync(now - options.Value.RequeueAfter, BatchSize, ct), ct);
-        foreach (var lane in Enum.GetValues<SpeechLane>())
-        {
-            published += await PublishAsync(await ListLostAsync(lane, now, ct), ct);
-        }
+        published += await PublishAsync(await ListLostAsync(now, ct), ct);
 
         if (abandoned.Count + published > 0)
         {
@@ -41,10 +37,10 @@ internal sealed class SpeechJobRecovery(
     /// While other messages wait, a job most likely just waits for its turn. Publishing it again and again would fill
     /// the queue with duplicates.
     /// </summary>
-    private async Task<IReadOnlyList<SpeechJob>> ListLostAsync(SpeechLane lane, DateTimeOffset now, CancellationToken ct)
+    private async Task<IReadOnlyList<SpeechJob>> ListLostAsync(DateTimeOffset now, CancellationToken ct)
     {
-        var patience = await queue.IsEmptyAsync(lane, ct) ? options.Value.RequeueAfter : options.Value.RepublishAfter;
-        return await jobs.ListPublishedAsync(lane, now - patience, BatchSize, ct);
+        var patience = await queue.IsEmptyAsync(ct) ? options.Value.RequeueAfter : options.Value.RepublishAfter;
+        return await jobs.ListPublishedAsync(now - patience, BatchSize, ct);
     }
 
     private async Task<int> PublishAsync(IReadOnlyList<SpeechJob> waiting, CancellationToken ct)

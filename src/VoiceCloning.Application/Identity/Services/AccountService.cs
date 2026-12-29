@@ -41,6 +41,12 @@ internal sealed class AccountService(
             existing, user => user.LinkTelegram(identity.Id, identity.Name), currentUserId, ct);
     }
 
+    public async Task AllowExternalAsync(User user, bool isAllowed, CancellationToken ct)
+    {
+        user.AllowExternal(isAllowed, clock.GetUtcNow());
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
     /// <summary>
     /// A returning user gets their account back together with the voices saved before signing in. For a new user the
     /// guest account becomes permanent. The bonus is attempted every time, in case an earlier sign-in was interrupted

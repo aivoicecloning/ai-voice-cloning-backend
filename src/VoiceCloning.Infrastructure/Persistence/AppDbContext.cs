@@ -24,6 +24,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Voice> Voices => Set<Voice>();
     public DbSet<VoiceTraining> VoiceTrainings => Set<VoiceTraining>();
     public DbSet<SpeechJob> SpeechJobs => Set<SpeechJob>();
+    public DbSet<SpeechHeartbeat> SpeechHeartbeats => Set<SpeechHeartbeat>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<ProjectText> ProjectTexts => Set<ProjectText>();
     public DbSet<Wallet> Wallets => Set<Wallet>();

@@ -10,16 +10,16 @@ internal sealed class RabbitMqSpeechQueue(IOptions<RabbitMqOptions> options) : I
     private IConnection? _connection;
     private IChannel? _channel;
 
-    public Task EnqueueAsync(SpeechLane lane, Guid jobId, CancellationToken ct) => UseChannelAsync(async channel =>
+    public Task EnqueueAsync(Guid jobId, CancellationToken ct) => UseChannelAsync(async channel =>
     {
         await channel.BasicPublishAsync(
-            exchange: "", routingKey: SpeechQueueTopology.GetQueue(lane), mandatory: true,
+            exchange: "", routingKey: SpeechQueueTopology.Queue, mandatory: true,
             basicProperties: new BasicProperties { Persistent = true }, body: jobId.ToByteArray(), cancellationToken: ct);
         return true;
     }, ct);
 
-    public Task<bool> IsEmptyAsync(SpeechLane lane, CancellationToken ct) => UseChannelAsync(
-        async channel => await channel.MessageCountAsync(SpeechQueueTopology.GetQueue(lane), ct) == 0, ct);
+    public Task<bool> IsEmptyAsync(CancellationToken ct) => UseChannelAsync(
+        async channel => await channel.MessageCountAsync(SpeechQueueTopology.Queue, ct) == 0, ct);
 
     public async ValueTask DisposeAsync()
     {
@@ -62,11 +62,7 @@ internal sealed class RabbitMqSpeechQueue(IOptions<RabbitMqOptions> options) : I
         // With confirmations a publish completes only after the broker has taken responsibility for the message.
         _channel = await _connection.CreateChannelAsync(new CreateChannelOptions(
             publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: true), ct);
-        foreach (var lane in Enum.GetValues<SpeechLane>())
-        {
-            await _channel.DeclareSpeechQueueAsync(lane, ct);
-        }
-
+        await _channel.DeclareSpeechQueueAsync(ct);
         return _channel;
     }
 }

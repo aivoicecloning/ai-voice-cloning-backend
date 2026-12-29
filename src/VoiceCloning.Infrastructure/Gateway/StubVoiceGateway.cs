@@ -4,7 +4,7 @@ using VoiceCloning.Application.Gateway;
 namespace VoiceCloning.Infrastructure.Gateway;
 
 /// <summary>Answers with a quiet tone instead of speech. Used for development without a voice gateway.</summary>
-internal sealed class StubVoiceGateway : IGatewayCapabilities, ISpeechGateway
+internal sealed class StubVoiceGateway : IGatewayCapabilities, IGatewayCapacity, ISpeechGateway
 {
     private const int SampleRate = 16_000;
     private const double SecondsPerCharacter = 0.06;
@@ -14,6 +14,8 @@ internal sealed class StubVoiceGateway : IGatewayCapabilities, ISpeechGateway
     public Task<GatewayCapabilities> GetCapabilitiesAsync(CancellationToken ct) =>
         Task.FromResult(
             new GatewayCapabilities(["en", "ru", "es", "zh", "de", "fr", "km"], ["en", "ru", "es", "zh", "de", "fr"]));
+
+    public Task<int> GetCapacityAsync(CancellationToken ct) => Task.FromResult(4);
 
     /// <summary>Tells only Russian from the other languages.</summary>
     public Task<string> TranslateAsync(string text, string targetLanguage, CancellationToken ct)

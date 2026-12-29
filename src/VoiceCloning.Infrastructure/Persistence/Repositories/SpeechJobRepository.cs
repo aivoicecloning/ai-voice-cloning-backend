@@ -69,10 +69,11 @@ internal sealed class SpeechJobRepository(AppDbContext db)
         db.SpeechJobs.CountAsync(
             j => j.UserId == userId && (j.Status == SpeechJobStatus.Queued || j.Status == SpeechJobStatus.Running), ct);
 
-    public async Task<IReadOnlyList<SpeechJob>> ListStaleAsync(
-        SpeechJobStatus status, DateTimeOffset updatedBefore, int limit, CancellationToken ct) =>
+    public async Task<IReadOnlyList<SpeechJob>> ListAbandonedAsync(
+        DateTimeOffset silentSince, int limit, CancellationToken ct) =>
         await db.SpeechJobs
-            .Where(j => j.Status == status && j.UpdatedAt < updatedBefore)
+            .Where(j => j.Status == SpeechJobStatus.Running && j.UpdatedAt < silentSince)
+            .Where(j => !db.SpeechHeartbeats.Any(h => h.JobId == j.Id && h.SeenAt >= silentSince))
             .OrderBy(j => j.UpdatedAt)
             .Take(limit)
             .ToListAsync(ct);
@@ -87,11 +88,10 @@ internal sealed class SpeechJobRepository(AppDbContext db)
             .ToListAsync(ct);
 
     public async Task<IReadOnlyList<SpeechJob>> ListPublishedAsync(
-        SpeechLane lane, DateTimeOffset publishedBefore, int limit, CancellationToken ct) =>
+        DateTimeOffset publishedBefore, int limit, CancellationToken ct) =>
         await db.SpeechJobs
             .AsNoTracking()
             .Where(j => j.Status == SpeechJobStatus.Queued && j.PublishedAt < publishedBefore)
-            .Where(j => j.AllowExternal == (lane == SpeechLane.External))
             .OrderBy(j => j.PublishedAt)
             .Take(limit)
             .ToListAsync(ct);

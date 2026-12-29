@@ -46,10 +46,13 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Billing:FreeLimits:ActiveJobs", "3");
         builder.UseSetting("Billing:FreeLimits:SeveralTexts", "true");
         builder.UseSetting("Speech:MaxAttempts", "1");
+        builder.UseSetting("Speech:HeartbeatEvery", "00:00:01");
+        builder.UseSetting("RabbitMq:CapacityPeriod", "00:00:00.2");
         builder.UseSetting("Admin:Emails:0", "admin@example.com");
         builder.UseSetting("RateLimits:ExpensivePerMinute", "10000");
         builder.ConfigureTestServices(services => services
             .AddSingleton<IGatewayCapabilities>(Gateway)
+            .AddSingleton<IGatewayCapacity>(Gateway)
             .AddSingleton<ISpeechGateway>(Gateway)
             .AddSingleton<ITrainingGateway>(Gateway)
             .AddSingleton<IWebhookSender>(Webhooks)
@@ -59,7 +62,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     }
 }
 
-internal sealed class FakeVoiceGateway : IGatewayCapabilities, ISpeechGateway, ITrainingGateway
+internal sealed class FakeVoiceGateway : IGatewayCapabilities, IGatewayCapacity, ISpeechGateway, ITrainingGateway
 {
     public bool IsEnabled => true;
 
@@ -72,6 +75,10 @@ internal sealed class FakeVoiceGateway : IGatewayCapabilities, ISpeechGateway, I
 
     public Task<GatewayCapabilities> GetCapabilitiesAsync(CancellationToken ct) =>
         Task.FromResult(new GatewayCapabilities(["en", "km", "ru"], ["en", "ru"]));
+
+    public int Capacity { get; set; } = 4;
+
+    public Task<int> GetCapacityAsync(CancellationToken ct) => Task.FromResult(Capacity);
 
     /// <summary>Tells only Russian from English.</summary>
     public Task<string> TranslateAsync(string text, string targetLanguage, CancellationToken ct)

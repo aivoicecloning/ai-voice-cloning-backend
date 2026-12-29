@@ -6,7 +6,8 @@ using VoiceCloning.Application.Gateway;
 namespace VoiceCloning.Infrastructure.Gateway;
 
 /// <summary>Client of the HTTP contract described in docs/voice-gateway-contract.md.</summary>
-internal sealed class HttpVoiceGateway(IHttpClientFactory clients) : IGatewayCapabilities, ISpeechGateway, ITrainingGateway
+internal sealed class HttpVoiceGateway(IHttpClientFactory clients)
+    : IGatewayCapabilities, IGatewayCapacity, ISpeechGateway, ITrainingGateway
 {
     public bool IsEnabled => true;
 
@@ -18,6 +19,12 @@ internal sealed class HttpVoiceGateway(IHttpClientFactory clients) : IGatewayCap
     {
         using var response = await SendAsync(new HttpRequestMessage(HttpMethod.Get, "v1/capabilities"), ct);
         return await ReadAsync<GatewayCapabilities>(response, ct);
+    }
+
+    public async Task<int> GetCapacityAsync(CancellationToken ct)
+    {
+        using var response = await SendAsync(new HttpRequestMessage(HttpMethod.Get, "v1/capacity"), ct);
+        return (await ReadAsync<Capacity>(response, ct)).Recordings;
     }
 
     public async Task<string> TranslateAsync(string text, string targetLanguage, CancellationToken ct)
@@ -128,6 +135,8 @@ internal sealed class HttpVoiceGateway(IHttpClientFactory clients) : IGatewayCap
     private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken ct) =>
         await response.Content.ReadFromJsonAsync<T>(ct)
         ?? throw new VoiceGatewayException(DefaultErrorCode, isTransient: true, "The voice gateway sent no data.");
+
+    private sealed record Capacity(int Recordings);
 
     private sealed record Translation(string Text);
 
