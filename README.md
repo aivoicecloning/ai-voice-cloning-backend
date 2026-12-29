@@ -109,6 +109,8 @@ Set through environment variables, `__` separates the levels.
 | `ConnectionStrings__Redis` | Request limits common for all copies of the API; counted in memory when empty |
 | `RateLimits__ApiPerMinute` | Read and key verification requests per IP, 240 by default. Uploads, new keys and speech orders share the existing expensive request limit |
 | `PaymentGateway__BaseUrl`, `__ApiKey`, `__SigningSecret` | The service that takes payments, see [docs/payments.md](docs/payments.md). Without it nothing can be bought |
+| `Mail__Host`, `__Port`, `__User`, `__Password`, `__From`, `__To` | Confirms purchases and withdrawals to buyers, and tells `To` about withdrawals and messages to the support. `From` is needed when the user is not an address. Without it letters wait |
+| `Mail__SiteUrl`, `__SiteName`, `__Contact`, `__Seller` | Named in the letters to buyers |
 | `Storage__Root` | Folder shared by the API and the worker |
 | `Storage__S3__Bucket`, `ServiceUrl`, `Region`, `AccessKey`, `SecretKey` | A bucket instead of the folder |
 

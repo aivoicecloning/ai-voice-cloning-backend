@@ -43,6 +43,11 @@ internal sealed class OrderService(
             throw AppException.Validation("email_invalid", "An email for the receipt is needed.");
         }
 
+        if (string.IsNullOrWhiteSpace(request.TermsVersion))
+        {
+            throw AppException.Validation("terms_required", "The buyer must agree to the terms first.");
+        }
+
         var package = (await GetPackagesAsync(ct)).FirstOrDefault(p => p.Id == request.PackageId)
             ?? throw AppException.NotFound("Package");
         var currency = request.Currency ?? package.Currency;
@@ -63,7 +68,8 @@ internal sealed class OrderService(
         }
 
         var order = new PaymentOrder(
-            user.Id, package.Id, package.Tokens, package.Months, price, currency, request.TermsVersion, clock.GetUtcNow());
+            user.Id, package.Id, package.Tokens, package.Months, price, currency,
+            new OrderConsent(request.TermsVersion, request.Agreement?.Trim(), email!, request.Locale, promoCode is not null), clock.GetUtcNow());
         orders.Add(order);
         await unitOfWork.SaveChangesAsync(ct);
 

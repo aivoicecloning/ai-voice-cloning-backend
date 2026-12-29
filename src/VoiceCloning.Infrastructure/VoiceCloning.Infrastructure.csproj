@@ -11,4 +11,7 @@
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="RabbitMQ.Client" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Mail\PurchaseTexts.json" LogicalName="PurchaseTexts.json" />
+  </ItemGroup>
 </Project>

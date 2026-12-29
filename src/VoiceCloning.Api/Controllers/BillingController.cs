@@ -31,7 +31,7 @@ public sealed class BillingController(IOrderService orders, ICurrentUser current
 
         var returnUrl = new Uri(new Uri($"{Request.Scheme}://{Request.Host}"), request.ReturnPath);
         var checkout = await orders.CreateAsync(
-            user, new NewOrder(request.PackageId, request.Currency, request.Email, request.Locale, request.PromoCode, returnUrl, request.TermsVersion), ct);
+            user, new NewOrder(request.PackageId, request.Currency, request.Email, request.Locale, request.PromoCode, returnUrl, request.TermsVersion, request.Agreement), ct);
         return new CheckoutResponse(checkout.OrderId, checkout.Url);
     }
 
@@ -39,6 +39,21 @@ public sealed class BillingController(IOrderService orders, ICurrentUser current
     [HttpGet("orders/{id:guid}")]
     public async Task<OrderView> GetOrder(Guid id, CancellationToken ct) =>
         await orders.GetAsync(id, (await currentUser.GetSignedInAsync(ct)).Id, ct);
+
+    /// <summary>Purchases of the last days, which the buyer can withdraw from.</summary>
+    [HttpGet("orders")]
+    public async Task<IReadOnlyList<PurchaseView>> ListPurchases([FromServices] IWithdrawalService withdrawals, CancellationToken ct) =>
+        await withdrawals.ListAsync((await currentUser.GetSignedInAsync(ct)).Id, ct);
+
+    /// <summary>Withdraws from the contract. The confirmation comes by email, the money is returned by the seller.</summary>
+    [HttpPost("orders/{id:guid}/withdrawal")]
+    [EnableRateLimiting(Policies.Expensive)]
+    public async Task<NoContentResult> Withdraw(
+        Guid id, WithdrawalRequest request, [FromServices] IWithdrawalService withdrawals, CancellationToken ct)
+    {
+        await withdrawals.WithdrawAsync(id, await currentUser.GetSignedInAsync(ct), request.Name, request.Email, ct);
+        return NoContent();
+    }
 
     /// <summary>Stops the payments. The tokens stay until the end of the paid time.</summary>
     [HttpDelete("subscription")]

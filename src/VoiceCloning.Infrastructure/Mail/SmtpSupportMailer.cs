@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Mail;
 using System.Text;
 using Microsoft.Extensions.Options;
@@ -11,19 +10,12 @@ public sealed class SmtpSupportMailer(IOptions<MailOptions> options) : ISupportM
 {
     private readonly MailOptions _options = options.Value;
 
-    public bool IsReady => _options is { Host.Length: > 0, User.Length: > 0, Password.Length: > 0 };
+    public bool IsReady => _options.IsReady;
 
     public async Task SendAsync(SupportMessage message, CancellationToken ct)
     {
         using var mail = Compose(message, _options);
-        using var client = new SmtpClient(_options.Host, _options.Port)
-        {
-            EnableSsl = true,
-            Credentials = new NetworkCredential(_options.User, _options.Password),
-        };
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(TimeSpan.FromSeconds(30));
-        await client.SendMailAsync(mail, limit.Token);
+        await SmtpSender.SendAsync(mail, _options, ct);
     }
 
     /// <summary>"Reply" in the mailbox writes to the person.</summary>
@@ -42,7 +34,7 @@ public sealed class SmtpSupportMailer(IOptions<MailOptions> options) : ISupportM
 
         // A line break would start another header.
         var subject = string.Concat(message.Subject.Select(c => char.IsControl(c) ? ' ' : c));
-        var mail = new MailMessage(options.User, options.To.Length > 0 ? options.To : options.User)
+        var mail = new MailMessage(options.Sender, options.To.Length > 0 ? options.To : options.Sender)
         {
             Subject = $"[Support] {subject}",
             SubjectEncoding = Encoding.UTF8,

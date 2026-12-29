@@ -1,3 +1,4 @@
+using VoiceCloning.Application.Billing;
 using VoiceCloning.Application.Common;
 using VoiceCloning.Application.Identity;
 using VoiceCloning.Application.Speech;
@@ -15,6 +16,7 @@ internal sealed class MaintenanceService(IServiceScopeFactory scopes, ILogger<Ma
         RepeatAsync<IVoiceTrainingPass>(TimeSpan.FromSeconds(15), stoppingToken),
         RepeatAsync<IWebhookDeliveryPass>(TimeSpan.FromSeconds(15), stoppingToken),
         RepeatAsync<IGuestRetention>(TimeSpan.FromHours(1), stoppingToken),
+        RepeatAsync<IPurchaseNotifier>(TimeSpan.FromMinutes(1), stoppingToken),
         RepeatAsync<ISupportNotifier>(TimeSpan.FromMinutes(1), stoppingToken));
 
     private async Task RepeatAsync<TPass>(

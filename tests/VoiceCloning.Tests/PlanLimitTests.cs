@@ -188,7 +188,7 @@ public sealed class PlanLimitTests(LimitedApiFactory factory) : IClassFixture<Li
     private async Task<Guid> BuyAsync(string packageId)
     {
         var order = (await ApiClient.ReadAsync(await _client.Http.PostAsJsonAsync(
-            "api/billing/orders", new { packageId, returnPath = "/app" })))["orderId"]!.GetValue<Guid>();
+            "api/billing/orders", new { packageId, returnPath = "/app", termsVersion = "2026-12-29" })))["orderId"]!.GetValue<Guid>();
         Assert.Equal(
             HttpStatusCode.NoContent, (await _client.Http.PostAsync($"api/billing/orders/{order}/test-payment", null)).StatusCode);
         return order;

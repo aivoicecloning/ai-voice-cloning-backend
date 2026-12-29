@@ -17,6 +17,8 @@ internal static class BillingDependencyInjection
             .AddScoped<ISubscriptionCancellation>(sp => sp.GetRequiredService<SubscriptionService>())
             .AddScoped<ISubscriptionPayments>(sp => sp.GetRequiredService<SubscriptionService>())
             .AddScoped<IPlanService, PlanService>()
+            .AddScoped<IWithdrawalService, WithdrawalService>()
+            .AddScoped<IPurchaseNotifier, PurchaseNotifier>()
             .AddScoped<OrderService>()
             .AddScoped<IOrderService>(sp => sp.GetRequiredService<OrderService>())
             .AddScoped<IPaymentNotificationHandler>(sp => sp.GetRequiredService<OrderService>());

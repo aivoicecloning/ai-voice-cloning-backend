@@ -191,7 +191,7 @@ public sealed class PaymentTests(PaidApiFactory factory) : IClassFixture<PaidApi
         var (client, _) = await SignInAsync();
         var body = new
         {
-            packageId = "payg", returnPath = "/ru/app?project=1", locale = "ru",
+            packageId = "payg", returnPath = "/ru/app?project=1", locale = "ru", termsVersion = "2026-12-29",
             userId = Guid.NewGuid(), price = 0.01, tokens = 999_999_999,
         };
         var answer = await ApiClient.ReadAsync(await client.Http.PostAsJsonAsync("api/billing/orders", body));
@@ -209,19 +209,24 @@ public sealed class PaymentTests(PaidApiFactory factory) : IClassFixture<PaidApi
     public async Task The_order_remembers_which_terms_the_buyer_has_agreed_to()
     {
         var (client, _) = await SignInAsync();
-        Assert.Equal("2026-12-28", await FindTermsAsync("2026-12-28"));
-        // Clients released before the question do not send it.
-        Assert.Null(await FindTermsAsync(null));
+        var body = new { packageId = "payg", returnPath = "/app", locale = "de", termsVersion = "2026-12-28", agreement = "I agree" };
+        var answer = await ApiClient.ReadAsync(await client.Http.PostAsJsonAsync("api/billing/orders", body));
 
-        async Task<string?> FindTermsAsync(string? termsVersion)
-        {
-            var body = new { packageId = "payg", returnPath = "/app", termsVersion };
-            var answer = await ApiClient.ReadAsync(await client.Http.PostAsJsonAsync("api/billing/orders", body));
-            var id = Guid.Parse(answer["orderId"]!.GetValue<string>());
-            await using var scope = factory.Services.CreateAsyncScope();
-            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            return (await db.Set<PaymentOrder>().AsNoTracking().SingleAsync(o => o.Id == id)).TermsVersion;
-        }
+        var id = Guid.Parse(answer["orderId"]!.GetValue<string>());
+        await using var scope = factory.Services.CreateAsyncScope();
+        var order = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Set<PaymentOrder>().AsNoTracking().SingleAsync(o => o.Id == id);
+        Assert.Equal(("2026-12-28", "I agree", "de"), (order.TermsVersion, order.Agreement, order.Locale));
+        Assert.EndsWith("@example.com", order.Email);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    public async Task Nothing_is_sold_without_the_agreement(string? termsVersion)
+    {
+        var (client, _) = await SignInAsync();
+        var body = new { packageId = "payg", returnPath = "/app", termsVersion };
+        await ApiClient.AssertErrorAsync(await client.Http.PostAsJsonAsync("api/billing/orders", body), 400, "terms_required");
     }
 
     [Theory]
@@ -519,7 +524,7 @@ public sealed class PaymentTests(PaidApiFactory factory) : IClassFixture<PaidApi
     }
 
     private static Task<HttpResponseMessage> OrderAsync(ApiClient client, string returnPath = "/app", string? email = null, string package = "payg", string? promoCode = null, string? currency = null) =>
-        client.Http.PostAsJsonAsync("api/billing/orders", new { packageId = package, returnPath, email, promoCode, currency });
+        client.Http.PostAsJsonAsync("api/billing/orders", new { packageId = package, returnPath, email, promoCode, currency, termsVersion = "2026-12-29" });
 
     private static async Task<string> CreateOrderAsync(ApiClient client) =>
         (await ApiClient.ReadAsync(await OrderAsync(client)))["orderId"]!.GetValue<string>();

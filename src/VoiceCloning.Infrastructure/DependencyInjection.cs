@@ -54,6 +54,7 @@ public static class DependencyInjection
             .AddSingleton<ITrainingFiles, TrainingFiles>()
             .AddSingleton<IAudioNormalizer, FfmpegAudioNormalizer>()
             .AddSingleton<ISupportMailer, SmtpSupportMailer>()
+            .AddSingleton<IPurchaseMailer, SmtpPurchaseMailer>()
             .AddSingleton<IWebhookSender, WebhookSender>()
             .AddSingleton<ISpeechQueue, RabbitMqSpeechQueue>()
             .AddSingleton<IGoogleTokenVerifier, GoogleTokenVerifier>()
