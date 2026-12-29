@@ -176,6 +176,10 @@ namespace VoiceCloning.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<string>("TermsVersion")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<int>("Tokens")
                         .HasColumnType("integer");
 
@@ -618,6 +622,31 @@ namespace VoiceCloning.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("messages", "support");
+                });
+
+            modelBuilder.Entity("VoiceCloning.Domain.Support.UninstallFeedback", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Locale")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.ToTable("uninstall_feedback", "support");
                 });
 
             modelBuilder.Entity("VoiceCloning.Domain.Voices.Voice", b =>

@@ -10,7 +10,8 @@ public sealed class PaymentOrder
 {
     private PaymentOrder() { }
 
-    public PaymentOrder(Guid userId, string packageId, int tokens, int months, decimal price, string currency, DateTimeOffset now)
+    public PaymentOrder(Guid userId, string packageId, int tokens, int months, decimal price, string currency,
+        string? termsVersion, DateTimeOffset now)
     {
         Id = Guid.CreateVersion7();
         UserId = userId;
@@ -19,6 +20,7 @@ public sealed class PaymentOrder
         Months = months;
         Price = price;
         Currency = currency;
+        TermsVersion = termsVersion;
         CreatedAt = now;
     }
 
@@ -30,6 +32,11 @@ public sealed class PaymentOrder
     public int Months { get; private set; }
     public decimal Price { get; private set; }
     public string Currency { get; private set; } = "";
+    /// <summary>
+    /// The date of the terms and the refund policy the buyer has agreed to before paying. Null when it was not asked.
+    /// </summary>
+    public string? TermsVersion { get; private set; }
+
     public PaymentOrderStatus Status { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? PaidAt { get; private set; }

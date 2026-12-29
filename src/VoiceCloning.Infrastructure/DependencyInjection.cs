@@ -82,6 +82,7 @@ public static class DependencyInjection
             .AddScoped<ISubscriptionRepository, SubscriptionRepository>()
             .AddScoped<IPaymentOrderRepository, PaymentOrderRepository>()
             .AddScoped<ISupportRepository, SupportRepository>()
+            .AddScoped<IUninstallFeedbackRepository, UninstallFeedbackRepository>()
             .AddScoped<IAnalyticsRepository, AnalyticsRepository>()
             .AddScoped<PresetVoiceSeeder>()
             .AddScoped<SessionKeyImporter>();

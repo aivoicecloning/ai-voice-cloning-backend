@@ -63,7 +63,7 @@ internal sealed class OrderService(
         }
 
         var order = new PaymentOrder(
-            user.Id, package.Id, package.Tokens, package.Months, price, currency, clock.GetUtcNow());
+            user.Id, package.Id, package.Tokens, package.Months, price, currency, request.TermsVersion, clock.GetUtcNow());
         orders.Add(order);
         await unitOfWork.SaveChangesAsync(ct);
 

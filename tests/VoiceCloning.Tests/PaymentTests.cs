@@ -6,8 +6,11 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using VoiceCloning.Application.Billing;
+using VoiceCloning.Domain.Billing;
+using VoiceCloning.Infrastructure.Persistence;
 
 namespace VoiceCloning.Tests;
 
@@ -200,6 +203,25 @@ public sealed class PaymentTests(PaidApiFactory factory) : IClassFixture<PaidApi
         Assert.Equal(("payg", "ru", true), (request["planCode"]!.GetValue<string>(), request["locale"]!.GetValue<string>(), request["direct"]!.GetValue<bool>()));
         Assert.Equal($"http://localhost/ru/app?project=1&order={order}", request["returnUrl"]!.GetValue<string>());
         Assert.Null(request["price"]);
+    }
+
+    [Fact]
+    public async Task The_order_remembers_which_terms_the_buyer_has_agreed_to()
+    {
+        var (client, _) = await SignInAsync();
+        Assert.Equal("2026-12-28", await FindTermsAsync("2026-12-28"));
+        // Clients released before the question do not send it.
+        Assert.Null(await FindTermsAsync(null));
+
+        async Task<string?> FindTermsAsync(string? termsVersion)
+        {
+            var body = new { packageId = "payg", returnPath = "/app", termsVersion };
+            var answer = await ApiClient.ReadAsync(await client.Http.PostAsJsonAsync("api/billing/orders", body));
+            var id = Guid.Parse(answer["orderId"]!.GetValue<string>());
+            await using var scope = factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            return (await db.Set<PaymentOrder>().AsNoTracking().SingleAsync(o => o.Id == id)).TermsVersion;
+        }
     }
 
     [Theory]
