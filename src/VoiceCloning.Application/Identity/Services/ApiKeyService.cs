@@ -1,11 +1,13 @@
 using System.Security.Cryptography;
 using System.Text;
+using VoiceCloning.Application.Billing;
 using VoiceCloning.Application.Common;
 using VoiceCloning.Domain.Identity;
 
 namespace VoiceCloning.Application.Identity;
 
-internal sealed class ApiKeyService(IApiKeyRepository keys, TimeProvider clock) : IApiKeyService, IApiKeyAuthenticator
+internal sealed class ApiKeyService(IApiKeyRepository keys, IPlanService plans, TimeProvider clock)
+    : IApiKeyService, IApiKeyAuthenticator
 {
     private const string Prefix = "avc_";
     private const int SecretBytes = 32;
@@ -16,6 +18,7 @@ internal sealed class ApiKeyService(IApiKeyRepository keys, TimeProvider clock) 
         Guid userId, string name, bool canCreate, bool canReadLibrary, bool canManage, long? tokenLimit,
         string? webhookUrl, CancellationToken ct)
     {
+        await plans.RequireApiAsync(userId, ct);
         webhookUrl = string.IsNullOrWhiteSpace(webhookUrl) ? null : webhookUrl.Trim();
         if (webhookUrl != null && (!canCreate || !WebhookPolicy.IsWebhookAddress(webhookUrl)))
         {

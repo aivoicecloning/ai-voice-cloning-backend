@@ -45,6 +45,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Billing:FreeLimits:Projects", "100");
         builder.UseSetting("Billing:FreeLimits:ActiveJobs", "3");
         builder.UseSetting("Billing:FreeLimits:SeveralTexts", "true");
+        builder.UseSetting("Billing:FreeLimits:Api", "true");
         builder.UseSetting("Speech:MaxAttempts", "1");
         builder.UseSetting("Speech:HeartbeatEvery", "00:00:01");
         builder.UseSetting("RabbitMq:CapacityPeriod", "00:00:00.2");

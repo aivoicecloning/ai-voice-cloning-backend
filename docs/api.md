@@ -6,13 +6,17 @@ permission to clone.
 
 ## Connect an application
 
-1. Sign in to the website with Google or Telegram. Open **Account → API keys · MCP** at `/account/keys`.
+1. Sign in to the website with Google or Telegram and choose a paid plan: the API and MCP are not part of the free one.
+   Open **Account → API keys · MCP** at `/account/keys`.
 2. Create a separate named key per application. An account can have ten active keys.
 3. Save the secret when the dialog opens. Only the prefix will be visible later. Keep the secret in a server-side
    secret manager or environment variable. Revoke a lost key and issue another. Keys remain valid until revoked
    or the account is deleted.
 4. Send `Authorization: Bearer <key>` on every request over HTTPS. Never put the secret in a URL, a browser
    bundle, a prompt or a tool argument. Browser cookies cannot replace keys on these routes.
+
+When the plan ends, keys stay in the account but every request answers HTTP 402 with the code `api_plan_required`.
+They work again with a new plan.
 
 Keys are not browser sessions. They cannot sign anyone in, manage keys, buy tokens, change the account, write support
 messages or use administrator routes.

@@ -29,4 +29,13 @@ internal sealed class PlanService(
                 ErrorKind.PaymentRequired, "paid_plan_required", "Several texts at once can be voiced with a paid plan.");
         }
     }
+
+    public async Task RequireApiAsync(Guid userId, CancellationToken ct)
+    {
+        if (!(await GetLimitsAsync(userId, ct)).Api)
+        {
+            throw new AppException(
+                ErrorKind.PaymentRequired, "api_plan_required", "The REST API and MCP are available with a paid plan.");
+        }
+    }
 }

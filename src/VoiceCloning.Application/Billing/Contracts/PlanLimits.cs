@@ -14,6 +14,9 @@ public sealed record PlanLimits
     /// <summary>Several texts can be voiced by one request.</summary>
     public bool SeveralTexts { get; init; }
 
+    /// <summary>The REST API and the MCP server.</summary>
+    public bool Api { get; init; }
+
     /// <summary>How many voices can be trained in 30 days.</summary>
     public int Trainings { get; init; }
 
@@ -23,6 +26,7 @@ public sealed record PlanLimits
         Projects = Math.Max(Projects, other.Projects),
         ActiveJobs = Math.Max(ActiveJobs, other.ActiveJobs),
         SeveralTexts = SeveralTexts || other.SeveralTexts,
+        Api = Api || other.Api,
         Trainings = Math.Max(Trainings, other.Trainings),
     };
 }

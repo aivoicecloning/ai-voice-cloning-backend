@@ -15,7 +15,8 @@ namespace VoiceCloning.Api.Controllers;
 [Route("api/session")]
 public sealed class SessionController(
     ICurrentUser currentUser, IAccountService accounts, IWalletReader wallet,
-    ISubscriptionReader subscriptions, ITrainingAccessReader training, IOptions<SpeechOptions> speech, IOptions<AdminOptions> admin) : ControllerBase
+    ISubscriptionReader subscriptions, ITrainingAccessReader training, IPlanService plans,
+    IOptions<SpeechOptions> speech, IOptions<AdminOptions> admin) : ControllerBase
 {
     /// <summary>Returns 204 when the visitor has no session yet, so that reading a page never creates an account.</summary>
     [HttpGet]
@@ -86,6 +87,7 @@ public sealed class SessionController(
         return new SessionResponse(
             user.IsGuest, user.Email, user.DisplayName, await wallet.GetBalanceAsync(user.Id, ct),
             speech.Value.MaxCharacters, admin.Value.IsAdmin(user.Email), await subscriptions.FindAsync(user.Id, ct),
-            user.Id, access.Included, access.ActiveVoiceIds, user.AllowsExternal);
+            user.Id, access.Included, access.ActiveVoiceIds, user.AllowsExternal,
+            !user.IsGuest && (await plans.GetLimitsAsync(user.Id, ct)).Api);
     }
 }

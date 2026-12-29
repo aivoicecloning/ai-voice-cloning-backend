@@ -43,7 +43,8 @@ at the same time, and whether several texts can be voiced by one request. `Billi
 
 - With several paid packages the best of every limit counts.
 - A subscription counts until the end of the paid time, a single purchase for ever, unless it was refunded completely.
-- Limits stop only something new. Nothing is deleted when a plan is over.
+- Limits stop only something new. Nothing is deleted when a plan is over. The REST API and MCP are the exception: they
+  need a paid plan on every request.
 
 ## What the backend expects from the gateway
 

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +18,7 @@ public sealed class LimitedApiFactory : ApiFactory
         builder.UseSetting("Billing:FreeLimits:Projects", "3");
         builder.UseSetting("Billing:FreeLimits:ActiveJobs", "1");
         builder.UseSetting("Billing:FreeLimits:SeveralTexts", "false");
+        builder.UseSetting("Billing:FreeLimits:Api", "false");
     }
 }
 
@@ -80,6 +82,36 @@ public sealed class PlanLimitTests(LimitedApiFactory factory) : IClassFixture<Li
 
         await BuyAsync("start-month");
         Assert.Equal(2, (await ApiClient.ReadAsync(await VoiceAsync(textIds.Skip(1)))).AsArray().Count);
+    }
+
+    [Fact]
+    public async Task Api_and_its_keys_need_a_paid_plan()
+    {
+        await _client.SignInAsync();
+        Task<HttpResponseMessage> IssueAsync() => _client.Http.PostAsJsonAsync("api/keys", new { name = "Script", canCreate = true });
+        async Task<bool> IsIncludedAsync() =>
+            (await ApiClient.ReadAsync(await _client.Http.GetAsync("api/session")))["apiIncluded"]!.GetValue<bool>();
+
+        await ApiClient.AssertErrorAsync(await IssueAsync(), 402, "api_plan_required");
+        Assert.False(await IsIncludedAsync());
+
+        var order = await BuyAsync("start-month");
+        Assert.True(await IsIncludedAsync());
+        using var script = factory.CreateClient();
+        script.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer", (await ApiClient.ReadAsync(await IssueAsync()))["secret"]!.GetValue<string>());
+        Assert.Equal(HttpStatusCode.OK, (await script.GetAsync("api/v1/access")).StatusCode);
+
+        await ChangeAsync(db => db.Subscriptions.Single(s => s.Id == order).EndNow(DateTimeOffset.UtcNow));
+        // The first is what the MCP server asks before anything else.
+        await ApiClient.AssertErrorAsync(await script.GetAsync("api/v1/access"), 402, "api_plan_required");
+        await ApiClient.AssertErrorAsync(await script.GetAsync("api/v1/voices"), 402, "api_plan_required");
+        await ApiClient.AssertErrorAsync(
+            await script.PostAsJsonAsync("api/v1/speech", new { voiceId = Guid.NewGuid(), text = "Hello" }), 402, "api_plan_required");
+        Assert.Single((await ApiClient.ReadAsync(await _client.Http.GetAsync("api/keys"))).AsArray());
+
+        await BuyAsync("payg");
+        Assert.Equal(HttpStatusCode.OK, (await script.GetAsync("api/v1/access")).StatusCode);
     }
 
     [Theory]

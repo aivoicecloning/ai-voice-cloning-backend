@@ -7,10 +7,11 @@ using VoiceCloning.Domain.Identity;
 
 namespace VoiceCloning.Api.Controllers;
 
-/// <summary>All v1 operations require a bearer key, including those with additional permissions.</summary>
+/// <summary>All v1 operations require a bearer key and a paid plan, including those with additional permissions.</summary>
 [ApiController]
 [Route("api/v1")]
 [Authorize(Policy = Policies.Read)]
+[RequireApiPlan]
 [EnableRateLimiting(Policies.Read)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public abstract class DeveloperEndpoint(ICurrentApiKey apiKeys) : ControllerBase
