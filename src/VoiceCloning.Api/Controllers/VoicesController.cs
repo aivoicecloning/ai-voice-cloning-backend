@@ -31,7 +31,7 @@ public sealed class VoicesController(IVoiceReader voices, ILanguageCatalog langu
     public async Task<VoiceResponse> Create(
         [FromForm] CreateVoiceRequest request, [FromServices] IVoiceCreator creator, CancellationToken ct)
     {
-        var user = await currentUser.GetAsync(ct);
+        var user = await currentUser.GetSignedInAsync(ct);
         await using var recording = request.Recording.OpenReadStream();
         var voice = await creator.CreateAsync(
             request.ToCommand(user.Id, recording), ct);

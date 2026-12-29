@@ -22,7 +22,7 @@ internal sealed class CurrentUser(IHttpContextAccessor accessor, IUserReader use
     public async Task<User> GetAsync(CancellationToken ct) =>
         await FindAsync(ct) ?? throw new AppException(ErrorKind.Unauthorized, "session_required", "Start a session.");
 
-    /// <summary>For everything that spends or buys tokens.</summary>
+    /// <summary>For everything that spends or buys tokens, and for voices: a guest cannot answer for the rights to one.</summary>
     public async Task<User> GetSignedInAsync(CancellationToken ct) =>
         await FindAsync(ct) is { IsGuest: false } user
             ? user

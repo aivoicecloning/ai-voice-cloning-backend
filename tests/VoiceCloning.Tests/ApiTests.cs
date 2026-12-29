@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using VoiceCloning.Application.Billing;
 using VoiceCloning.Application.Identity;
 using VoiceCloning.Application.Speech;
+using VoiceCloning.Application.Voices;
 using VoiceCloning.Domain.Identity;
 using VoiceCloning.Infrastructure.Persistence;
 
@@ -167,10 +168,36 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Voice_requires_signing_in()
+    {
+        var client = new ApiClient(factory);
+        var recording = TestAudio.CreateWav(6);
+        await ApiClient.AssertErrorAsync(await client.UploadVoiceAsync(recording), 401, "sign_in_required");
+        await client.StartSessionAsync();
+        await ApiClient.AssertErrorAsync(await client.UploadVoiceAsync(recording), 401, "sign_in_required");
+
+        await client.SignInAsync();
+        Assert.Equal(HttpStatusCode.OK, (await client.UploadVoiceAsync(recording)).StatusCode);
+    }
+
+    /// <summary>Guests could save voices before 29 December 2026, and some of these voices are still there.</summary>
+    private async Task<string> CreateGuestVoiceAsync(ApiClient guest)
+    {
+        var session = await guest.StartSessionAsync();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var voice = await scope.ServiceProvider.GetRequiredService<IVoiceCreator>().CreateAsync(
+            new CreateVoiceCommand(
+                session["accountId"]!.GetValue<Guid>(), "My voice", "en", new MemoryStream(TestAudio.CreateWav(6)),
+                Transcript: null, ConsentConfirmed: true),
+            default);
+        return voice.Id.ToString();
+    }
+
+    [Fact]
     public async Task Voice_requires_consent_length_and_real_audio()
     {
         var client = new ApiClient(factory);
-        await client.StartSessionAsync();
+        await client.SignInAsync();
         var playlist = Encoding.ASCII.GetBytes("#EXTM3U\n#EXTINF:6,\nfile:///etc/passwd\n#EXT-X-ENDLIST\n");
 
         await ApiClient.AssertErrorAsync(
@@ -189,7 +216,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         var guest = await client.StartSessionAsync();
         Assert.Equal(0, guest["balance"]!.GetValue<int>());
-        var voiceId = await client.CreateVoiceAsync();
+        var voiceId = await CreateGuestVoiceAsync(client);
         await ApiClient.AssertErrorAsync(await client.CreateSpeechAsync(voiceId, "Hello"), 401, "sign_in_required");
 
         await client.SignInAsync();
@@ -200,15 +227,13 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     public async Task Voices_saved_before_signing_in_join_the_account()
     {
         var client = new ApiClient(factory);
-        await client.StartSessionAsync();
-        var firstVoiceId = await client.CreateVoiceAsync();
+        var firstVoiceId = await CreateGuestVoiceAsync(client);
         var session = await client.SignInAsync("maria");
         Assert.False(session["isGuest"]!.GetValue<bool>());
         Assert.Equal(SignUpBonus, session["balance"]!.GetValue<int>());
 
         var otherDevice = new ApiClient(factory);
-        await otherDevice.StartSessionAsync();
-        var secondVoiceId = await otherDevice.CreateVoiceAsync();
+        var secondVoiceId = await CreateGuestVoiceAsync(otherDevice);
         var restored = await otherDevice.SignInAsync("maria");
 
         Assert.Equal(SignUpBonus, restored["balance"]!.GetValue<int>());
@@ -259,8 +284,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     public async Task Telegram_account_keeps_the_voices_of_the_guest_and_gets_the_bonus_once()
     {
         var client = new ApiClient(factory);
-        await client.StartSessionAsync();
-        var firstVoiceId = await client.CreateVoiceAsync();
+        var firstVoiceId = await CreateGuestVoiceAsync(client);
         var session = await client.SignInWithTelegramAsync(7_000_000_001);
         Assert.False(session["isGuest"]!.GetValue<bool>());
         Assert.Null(session["email"]);
@@ -268,8 +292,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(SignUpBonus, session["balance"]!.GetValue<int>());
 
         var otherDevice = new ApiClient(factory);
-        await otherDevice.StartSessionAsync();
-        var secondVoiceId = await otherDevice.CreateVoiceAsync();
+        var secondVoiceId = await CreateGuestVoiceAsync(otherDevice);
         var restored = await otherDevice.SignInWithTelegramAsync(7_000_000_001);
 
         Assert.Equal(SignUpBonus, restored["balance"]!.GetValue<int>());
@@ -363,7 +386,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     public async Task Deleting_the_account_removes_everything()
     {
         var client = new ApiClient(factory);
-        await client.StartSessionAsync();
+        await client.SignInAsync();
         var voiceId = await client.CreateVoiceAsync();
 
         Assert.Equal(HttpStatusCode.NoContent, (await client.Http.DeleteAsync("api/session/account")).StatusCode);
@@ -409,8 +432,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     public async Task Guest_who_signs_in_during_the_retention_pass_keeps_the_account_and_the_voices()
     {
         var client = new ApiClient(factory);
-        await client.StartSessionAsync();
-        var voiceId = await client.CreateVoiceAsync();
+        var voiceId = await CreateGuestVoiceAsync(client);
 
         await using var scope = factory.Services.CreateAsyncScope();
         var users = new InterruptedUserRepository(

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -33,7 +34,7 @@ public sealed class SeveralServersTests(ApiFactory factory) : IClassFixture<ApiF
         await using var first = CreateCopy();
         await using var second = CreateCopy();
         var client = new ApiClient(first);
-        using var start = await client.Http.PostAsync("api/session", null);
+        using var start = await client.Http.PostAsJsonAsync("api/session/google", new { idToken = "maria" });
         var cookie = start.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
         var voiceId = await client.CreateVoiceAsync();
 
