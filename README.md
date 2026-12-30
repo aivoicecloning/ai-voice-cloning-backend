@@ -69,7 +69,7 @@ queue, the same one for everybody. Once a minute the worker marks in the databas
 it is silent for four minutes, the recording goes back to the queue.
 
 Our own engines always come first. Whether a sample may go to an external service after they have failed is saved in the
-account, so every application follows the same rule. Orders with an API key never use external services.
+account, so every application follows the same rule, and orders with an API key do too.
 
 ## Several servers
 

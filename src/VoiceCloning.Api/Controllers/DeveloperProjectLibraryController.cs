@@ -58,9 +58,13 @@ public sealed class DeveloperProjectLibraryController(
     [Authorize(Policy = Policies.Library)]
     [EnableRateLimiting(Policies.Expensive)]
     public async Task<IEnumerable<SpeechResponse>> VoiceTexts(
-        Guid id, VoiceTextsRequest request, [FromServices] IProjectVoiceOrdering ordering, CancellationToken ct)
+        Guid id, VoiceTextsRequest request, [FromServices] IProjectVoiceOrdering ordering,
+        [FromServices] ICurrentUser currentUser, CancellationToken ct)
     {
-        var command = new VoiceTextsCommand(request.TextIds, request.VoiceId, request.Language, AllowExternal: false, request.Again);
+        var user = await currentUser.GetAsync(ct);
+        // The permission belongs to the account, an order with a key cannot give it.
+        var command = new VoiceTextsCommand(
+            request.TextIds, request.VoiceId, request.Language, user.AllowsExternal, request.Again);
         return (await ordering.VoiceTextsAsync(id, Owner, command, ct)).Select(SpeechResponse.From);
     }
 }

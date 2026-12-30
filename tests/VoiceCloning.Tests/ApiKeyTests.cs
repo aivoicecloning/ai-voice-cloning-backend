@@ -312,6 +312,42 @@ public sealed class ApiKeyTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Single(jobs.AsArray());
     }
 
+    [Fact]
+    public async Task Only_the_account_of_the_owner_allows_external_services_for_orders_with_a_key()
+    {
+        var owner = new ApiClient(factory);
+        await owner.SignInAsync();
+        var project = await ApiClient.ReadAsync(await owner.Http.PostAsJsonAsync("api/projects", new { name = "Consent" }));
+        var texts = $"projects/{project["id"]}/texts";
+        var voiceId = await owner.CreateVoiceAsync();
+        using var client = Connect(await Issue(owner, canCreate: true, canReadLibrary: true));
+
+        async Task<bool[]> OrderAsync(string words, bool asked)
+        {
+            var saved = await ApiClient.ReadAsync(await owner.Http.PostAsJsonAsync($"api/{texts}", new { text = $"Saved {words}" }));
+            var single = await ApiClient.ReadAsync(await client.PostAsJsonAsync(
+                "api/v1/speech", new { voiceId, text = words, allowExternal = asked }));
+            var batch = await ApiClient.ReadAsync(await client.PostAsJsonAsync(
+                $"api/v1/{texts}/voice", new { textIds = new[] { saved["id"]!.ToString() }, voiceId, allowExternal = asked }));
+            var answers = new List<bool>();
+            using var scope = factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            foreach (var id in new[] { single["id"]!.ToString(), batch[0]!["id"]!.ToString() })
+            {
+                await owner.WaitUntilFinishedAsync(id);
+                answers.Add((await db.SpeechJobs.FindAsync(Guid.Parse(id)))!.AllowExternal);
+            }
+
+            return [.. answers];
+        }
+
+        Assert.Equal(new[] { false, false }, await OrderAsync("First", asked: true));
+        (await owner.Http.PutAsJsonAsync("api/session/external-consent", new { isAllowed = true })).EnsureSuccessStatusCode();
+        Assert.Equal(new[] { true, true }, await OrderAsync("Second", asked: false));
+        (await owner.Http.PutAsJsonAsync("api/session/external-consent", new { isAllowed = false })).EnsureSuccessStatusCode();
+        Assert.Equal(new[] { false, false }, await OrderAsync("Third", asked: true));
+    }
+
 
     [Fact]
     public async Task Concurrent_charges_cannot_pass_the_token_limit_together()

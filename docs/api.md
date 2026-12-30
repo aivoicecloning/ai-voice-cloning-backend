@@ -71,8 +71,9 @@ echo "Recording $job"
 Check the studio before repeating a POST because each successful submission costs tokens. Failed jobs are refunded.
 Honor the audio response's Content-Type. The hosted service normally serves MP3.
 
-An omitted language uses the voice's language. An omitted project uses the default project. API speech jobs keep
-external speech providers disabled. The same plan limits and character charges apply as in the studio.
+An omitted language uses the voice's language. An omitted project uses the default project. An
+external speech service may make a recording only if our own servers cannot and the owner of the key has allowed it in the
+account settings. An order cannot change that. The same plan limits and character charges apply as in the studio.
 
 ## Add a voice
 
