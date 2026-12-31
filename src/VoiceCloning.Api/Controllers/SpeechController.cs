@@ -21,7 +21,7 @@ public sealed class SpeechController(
         var job = await ordering.CreateAsync(
             user.Id, new CreateSpeechCommand(
                 request.VoiceId, request.Text, request.Language, request.AllowExternal ?? user.AllowsExternal, request.ProjectId,
-                request.TextId), ct);
+                request.TextId, request.Seed), ct);
         return AcceptedAtAction(nameof(Get), new { id = job.Id }, SpeechResponse.From(job));
     }
 

@@ -82,7 +82,8 @@ public sealed class ProjectsController(
     {
         var user = await currentUser.GetSignedInAsync(ct);
         var command = new VoiceTextsCommand(
-            request.TextIds, request.VoiceId, request.Language, request.AllowExternal ?? user.AllowsExternal, request.Again);
+            request.TextIds, request.VoiceId, request.Language, request.AllowExternal ?? user.AllowsExternal, request.Again,
+            request.Seed);
         return (await ordering.VoiceTextsAsync(id, user.Id, command, ct)).Select(SpeechResponse.From);
     }
 

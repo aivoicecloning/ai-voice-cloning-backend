@@ -30,7 +30,7 @@ internal sealed class SpeechJobFactory(
         var number = await jobs.GetNextNumberAsync(text.Id, language, ct);
         return SpeechJob.Create(
             userId, text, voice.Id, voice.Name, language, number, command.AllowExternal,
-            cost: words.Length, clock.GetUtcNow(), apiKeys.Key?.Id);
+            cost: words.Length, clock.GetUtcNow(), apiKeys.Key?.Id, command.Seed);
     }
 
     /// <summary>Nothing is saved here: the text and its recording are saved together.</summary>

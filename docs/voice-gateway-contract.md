@@ -40,6 +40,7 @@ Answers `{ "text": "Привет" }`. Text that is already in the target languag
 | `sample` | WAV recording of the voice, 5 to 30 seconds, mono |
 | `sampleTranscript` | What is said in the recording; may be empty |
 | `adapterUrl` | Optional link to the trained voice; an engine that cannot use it speaks by the sample |
+| `seed` | Optional number from 0 to 2147483647. Our own engines speak nearly the same way for the same number, text and voice |
 | `allowExternal` | `true` when the user agreed to processing by third-party services. They are used only after our own engines have failed |
 
 Answers with the audio itself and its `Content-Type`. The header `X-Used-Fallback: true` means that a backup engine was

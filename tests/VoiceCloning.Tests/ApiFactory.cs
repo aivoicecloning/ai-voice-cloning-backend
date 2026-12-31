@@ -91,6 +91,7 @@ internal sealed class FakeVoiceGateway : IGatewayCapabilities, IGatewayCapacity,
     public async Task<SynthesizedSpeech> SynthesizeAsync(SynthesisRequest request, CancellationToken ct)
     {
         LastAdapter = request.Adapter;
+        Seeds.Add(request.Seed);
         if (request.Text.EndsWith(SlowText))
         {
             await _slowEngine.Task.WaitAsync(ct);
@@ -107,6 +108,7 @@ internal sealed class FakeVoiceGateway : IGatewayCapabilities, IGatewayCapacity,
     public List<TrainingRequest> Trainings { get; } = [];
     public List<string> CancelledTrainings { get; } = [];
     public Uri? LastAdapter { get; private set; }
+    public ConcurrentBag<int?> Seeds { get; } = [];
 
     public Task<string> StartTrainingAsync(TrainingRequest request, CancellationToken ct)
     {

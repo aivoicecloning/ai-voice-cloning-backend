@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -51,6 +52,11 @@ internal sealed class HttpVoiceGateway(IHttpClientFactory clients)
         if (request.Adapter is { } adapter)
         {
             form.Add(new StringContent(adapter.AbsoluteUri), "adapterUrl");
+        }
+
+        if (request.Seed is { } seed)
+        {
+            form.Add(new StringContent(seed.ToString(CultureInfo.InvariantCulture)), "seed");
         }
 
         using var response = await SendAsync(new HttpRequestMessage(HttpMethod.Post, "v1/speech") { Content = form }, ct);

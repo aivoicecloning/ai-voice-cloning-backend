@@ -71,7 +71,8 @@ internal sealed class SpeechJobProcessor(
             ? trainingFiles.GetReadLink(key, AdapterLinkLifetime)
             : null;
         var speech = await gateway.SynthesizeAsync(
-            new SynthesisRequest(job.SpokenText, job.Language, sample, voice.Transcript, job.AllowExternal, adapter), ct);
+            new SynthesisRequest(
+                job.SpokenText, job.Language, sample, voice.Transcript, job.AllowExternal, adapter, job.Seed), ct);
 
         var audioKey = $"speech/{job.UserId}/{job.Id}";
         await files.SaveAsync(audioKey, new MemoryStream(speech.Audio), ct);

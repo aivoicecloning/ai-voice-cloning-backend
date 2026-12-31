@@ -35,6 +35,9 @@ public sealed class SpeechJob
     /// <summary>The user agreed that the voice sample may be processed by third-party services.</summary>
     public bool AllowExternal { get; private set; }
 
+    /// <summary>Repeats the way the text was spoken. Null for recordings made before it was kept.</summary>
+    public int? Seed { get; private set; }
+
     public int Cost { get; private set; }
     public SpeechJobStatus Status { get; private set; }
     public int Attempts { get; private set; }
@@ -53,7 +56,7 @@ public sealed class SpeechJob
 
     public static SpeechJob Create(
         Guid userId, ProjectText text, Guid voiceId, string voiceName, string language, int number, bool allowExternal, int cost,
-        DateTimeOffset now, Guid? apiKeyId = null) =>
+        DateTimeOffset now, Guid? apiKeyId = null, int? seed = null) =>
         new()
         {
             Id = Guid.CreateVersion7(),
@@ -68,6 +71,7 @@ public sealed class SpeechJob
             Text = text.Text,
             Language = language,
             AllowExternal = allowExternal,
+            Seed = seed ?? Random.Shared.Next(),
             Cost = cost,
             Status = SpeechJobStatus.Queued,
             CreatedAt = now,

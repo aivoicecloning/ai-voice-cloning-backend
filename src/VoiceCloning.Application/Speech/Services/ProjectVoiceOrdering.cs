@@ -40,7 +40,7 @@ internal sealed class ProjectVoiceOrdering(
         foreach (var text in texts)
         {
             var order = new CreateSpeechCommand(
-                command.VoiceId, text.Text, command.Language, command.AllowExternal, id, text.Id);
+                command.VoiceId, text.Text, command.Language, command.AllowExternal, id, text.Id, command.Seed);
             try
             {
                 jobs.Add(await speech.OrderAsync(userId, order, ct));

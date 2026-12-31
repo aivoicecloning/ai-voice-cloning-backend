@@ -42,6 +42,32 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(SignUpBonus - "Hello".Length, await client.GetBalanceAsync());
     }
 
+    [Fact]
+    public async Task Every_recording_gets_its_own_seed_unless_one_is_given()
+    {
+        var client = new ApiClient(factory);
+        await client.SignInAsync();
+        var voiceId = await client.CreateVoiceAsync();
+
+        var first = await OrderAsync(null);
+        var second = await OrderAsync(null);
+        var repeated = await OrderAsync(first);
+
+        Assert.NotEqual(first, second);
+        Assert.Equal(first, repeated);
+        Assert.Equal(2, factory.Gateway.Seeds.Count(seed => seed == first));
+        var refused = await client.Http.PostAsJsonAsync("api/speech", new { voiceId, text = "Hello", seed = -1 });
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+
+        async Task<int> OrderAsync(int? seed)
+        {
+            var response = await client.Http.PostAsJsonAsync("api/speech", new { voiceId, text = "Hello", seed });
+            var created = await ApiClient.ReadAsync(response);
+            var job = await client.WaitUntilFinishedAsync(created["id"]!.GetValue<string>());
+            return job["seed"]!.GetValue<int>();
+        }
+    }
+
     [Theory]
     [InlineData("Привет", "en:Привет")]
     [InlineData("Hello", null)]
