@@ -15,6 +15,9 @@ internal sealed partial class AnalyticsService(IAnalyticsRepository events, IUni
             throw AppException.Validation("event_invalid", "The event is not valid.");
         }
 
+        // Pages opened before the server began to count still send these.
+        if (AnalyticsTools.Names.Contains(command.Name)) return;
+
         events.Add(new AnalyticsEvent(
             command.Name, command.Path, command.Locale, GetHost(command.Referrer), command.VisitorId, command.UserId,
             command.Email?.Length <= 320 ? command.Email : null,

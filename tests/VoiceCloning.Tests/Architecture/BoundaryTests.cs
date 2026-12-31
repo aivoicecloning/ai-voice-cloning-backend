@@ -58,8 +58,8 @@ public sealed class BoundaryTests
                 var allowed = source switch
                 {
                     "Identity" => target is "Analytics" or "Billing" or "Speech" or "Support" or "Voices",
-                    "Speech" => target is "Billing" or "Gateway" or "Identity" or "Voices",
-                    "Voices" => target is "Billing" or "Gateway" or "Identity",
+                    "Speech" => target is "Analytics" or "Billing" or "Gateway" or "Identity" or "Voices",
+                    "Voices" => target is "Analytics" or "Billing" or "Gateway" or "Identity",
                     _ => false,
                 };
                 Assert.True(allowed, $"{service} -> {dependency}");

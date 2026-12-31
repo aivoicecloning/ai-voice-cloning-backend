@@ -14,8 +14,8 @@ public sealed class AnalyticsTests(ApiFactory factory) : IClassFixture<ApiFactor
         await client.SignInAsync("admin");
         var visitor = Guid.NewGuid();
         await TrackAsync(client, "page_view", visitor, "198.51.100.8", "nl");
-        await TrackAsync(client, "voice_created", visitor, "198.51.100.8", "nl");
-        await TrackAsync(client, "voice_created", visitor, "198.51.100.8", "nl");
+        await TrackAsync(client, "signed_in", visitor, "198.51.100.8", "nl");
+        await TrackAsync(client, "signed_in", visitor, "198.51.100.8", "nl");
 
         var data = await ReadAnalyticsAsync(client, "api/analytics/users?days=30&ip=198.51.100.8");
 
@@ -25,14 +25,11 @@ public sealed class AnalyticsTests(ApiFactory factory) : IClassFixture<ApiFactor
         Assert.Equal("NL", row["country"]!.GetValue<string>());
         Assert.Equal(1, row["pageViews"]!.GetValue<int>());
         Assert.Equal(2, row["events"]!.GetValue<int>());
-        var tool = Assert.Single(row["tools"]!.AsArray())!;
-        Assert.Equal("voice_created", tool["name"]!.GetValue<string>());
-        Assert.Equal(2, tool["count"]!.GetValue<int>());
+        Assert.Empty(row["tools"]!.AsArray());
 
         foreach (var query in (string[])[
                      "user=admin@example.com&ip=198.51.100.8", "user=admin&ip=198.51.100.8",
-                     $"user={row["actorId"]}&ip=198.51.100.8", "ip=198.51", "country=nl&ip=198.51.100.8",
-                     "tool=voice_created&ip=198.51.100.8"])
+                     $"user={row["actorId"]}&ip=198.51.100.8", "ip=198.51", "country=nl&ip=198.51.100.8"])
         {
             Assert.Equal(1, (await ReadAnalyticsAsync(client, $"api/analytics/users?{query}"))["total"]!.GetValue<int>());
         }
@@ -44,11 +41,6 @@ public sealed class AnalyticsTests(ApiFactory factory) : IClassFixture<ApiFactor
             var total = (await ReadAnalyticsAsync(client, $"api/analytics/users?{query}"))["total"]!.GetValue<int>();
             Assert.True(total == 0, $"{query}: expected no rows, got {total}");
         }
-
-        var filteredByTool = await ReadAnalyticsAsync(client, "api/analytics/users?tool=voice_created&ip=198.51.100.8");
-        var toolFilteredRow = Assert.Single(filteredByTool["rows"]!.AsArray())!;
-        Assert.Equal(1, toolFilteredRow["pageViews"]!.GetValue<int>());
-        Assert.Equal(2, toolFilteredRow["events"]!.GetValue<int>());
     }
 
     [Fact]
@@ -57,7 +49,7 @@ public sealed class AnalyticsTests(ApiFactory factory) : IClassFixture<ApiFactor
         var client = new ApiClient(factory);
         var visitor = Guid.NewGuid();
         await TrackAsync(client, "page_view", visitor, "198.18.0.42", "nl");
-        await TrackAsync(client, "speech_created", visitor, "198.18.0.42", "nl");
+        await TrackAsync(client, "package_ordered", visitor, "198.18.0.42", "nl");
 
         await client.SignInAsync("admin");
         await TrackAsync(client, "page_view", visitor, "198.18.0.42", "nl");
@@ -67,9 +59,7 @@ public sealed class AnalyticsTests(ApiFactory factory) : IClassFixture<ApiFactor
         var rows = data["rows"]!.AsArray();
         Assert.Equal(2, rows.Count);
         Assert.All(rows, row => Assert.Equal("admin@example.com", row!["email"]!.GetValue<string>()));
-        var visitorRow = rows.Single(row => row!["events"]!.GetValue<int>() == 1)!;
-        var tool = Assert.Single(visitorRow["tools"]!.AsArray())!;
-        Assert.Equal("speech_created", tool["name"]!.GetValue<string>());
+        Assert.Single(rows, row => row!["events"]!.GetValue<int>() == 1);
     }
 
     [Fact]
@@ -77,19 +67,54 @@ public sealed class AnalyticsTests(ApiFactory factory) : IClassFixture<ApiFactor
     {
         var client = new ApiClient(factory);
         await client.SignInAsync("admin");
-        await TrackAsync(client, "speech_created", Guid.NewGuid(), "203.0.113.8", "US");
+        await TrackAsync(client, "page_view", Guid.NewGuid(), "203.0.113.8", "US");
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var before = today.AddDays(-10);
         var yesterday = today.AddDays(-1);
         string Date(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
         var past = await ReadAnalyticsAsync(
-            client, $"api/analytics/users?from={Date(before)}&to={Date(yesterday)}&tool=speech_created&ip=203.0.113.8");
+            client, $"api/analytics/users?from={Date(before)}&to={Date(yesterday)}&ip=203.0.113.8");
         var current = await ReadAnalyticsAsync(
-            client, $"api/analytics/users?from={Date(today)}&to={Date(today)}&tool=speech_created&ip=203.0.113.8");
+            client, $"api/analytics/users?from={Date(today)}&to={Date(today)}&ip=203.0.113.8");
 
         Assert.Equal(0, past["total"]!.GetValue<int>());
         Assert.Equal(1, current["total"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task Voices_and_recordings_are_counted_by_the_server_with_the_program_they_came_from()
+    {
+        var person = new ApiClient(factory);
+        await person.SignInAsync("counted-person");
+        var voiceId = await person.CreateVoiceAsync();
+        await ApiClient.ReadAsync(await person.CreateSpeechAsync(voiceId, "From the site"));
+        person.Http.DefaultRequestHeaders.Add("Origin", "chrome-extension://abcdefghijklmnopabcdefghijklmnop");
+        await ApiClient.ReadAsync(await person.CreateSpeechAsync(voiceId, "From the extension"));
+        // A page opened before the update still reports what the server has already counted.
+        await TrackAsync(person, "speech_created", Guid.NewGuid(), "192.0.2.77", "DE");
+        // Nothing was made, so nothing is counted.
+        Assert.False((await person.CreateSpeechAsync(voiceId, "")).IsSuccessStatusCode);
+
+        var admin = new ApiClient(factory);
+        await admin.SignInAsync("admin");
+        var data = await ReadAnalyticsAsync(admin, "api/analytics/users?user=counted-person@example.com");
+        var row = Assert.Single(data["rows"]!.AsArray())!;
+        Assert.Equal("counted-person@example.com", row["email"]!.GetValue<string>());
+        Assert.Null(row["ipAddress"]);
+        Assert.Null(row["country"]);
+        Assert.Equal(
+            [("speech_created", 2), ("voice_created", 1)],
+            row["tools"]!.AsArray().Select(tool => (tool!["name"]!.GetValue<string>(), tool["count"]!.GetValue<int>())));
+        var byTool = await ReadAnalyticsAsync(
+            admin, "api/analytics/users?tool=voice_created&user=counted-person@example.com");
+        Assert.Equal(1, byTool["total"]!.GetValue<int>());
+
+        var events = (await ReadAnalyticsAsync(admin, "api/analytics/summary"))["events"]!.AsArray()
+            .Select(item => item!["name"]!.GetValue<string>()).ToArray();
+        Assert.Contains("speech_created · site", events);
+        Assert.Contains("speech_created · extension", events);
+        Assert.DoesNotContain("speech_created", events);
     }
 
     [Fact]
@@ -97,7 +122,7 @@ public sealed class AnalyticsTests(ApiFactory factory) : IClassFixture<ApiFactor
     {
         var person = new ApiClient(factory);
         await person.SignInAsync("person-to-delete");
-        await TrackAsync(person, "voice_created", Guid.NewGuid(), "192.0.2.8", "DE");
+        await TrackAsync(person, "page_view", Guid.NewGuid(), "192.0.2.8", "DE");
         var admin = new ApiClient(factory);
         await admin.SignInAsync("admin");
         var before = await ReadAnalyticsAsync(admin, "api/analytics/users?user=person-to-delete@example.com");

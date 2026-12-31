@@ -18,6 +18,7 @@ app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseAuthentication();
+app.UseMiddleware<UsageSourceMiddleware>();
 app.UseRateLimiter();
 app.UseAuthorization();
 if (app.Environment.IsDevelopment())

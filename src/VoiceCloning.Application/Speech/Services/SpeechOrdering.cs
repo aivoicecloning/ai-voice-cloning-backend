@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using VoiceCloning.Application.Analytics;
 using VoiceCloning.Application.Billing;
 using VoiceCloning.Application.Common;
 using VoiceCloning.Domain.Speech;
@@ -7,7 +8,8 @@ namespace VoiceCloning.Application.Speech;
 
 internal sealed class SpeechOrdering(
     ISpeechJobFactory factory, ISpeechCapacityPolicy capacity, ISpeechBilling wallet, ISpeechJobRepository jobs,
-    ISpeechJobPublisher publisher, IUnitOfWork unitOfWork, ILogger<SpeechOrdering> logger) : ISpeechOrdering, ISpeechSubmission
+    ISpeechJobPublisher publisher, IUsageRecorder usage, IUnitOfWork unitOfWork, ILogger<SpeechOrdering> logger)
+    : ISpeechOrdering, ISpeechSubmission
 {
     public async Task<SpeechJob> CreateAsync(Guid userId, CreateSpeechCommand command, CancellationToken ct)
     {
@@ -45,6 +47,7 @@ internal sealed class SpeechOrdering(
         try
         {
             jobs.Add(job);
+            usage.Add(AnalyticsTools.SpeechCreated, job.UserId);
             await unitOfWork.SaveChangesAsync(ct);
         }
         catch

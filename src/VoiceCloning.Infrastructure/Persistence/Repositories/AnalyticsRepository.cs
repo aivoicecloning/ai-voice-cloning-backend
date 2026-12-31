@@ -25,7 +25,7 @@ internal sealed class AnalyticsRepository(AppDbContext db) : IAnalyticsRepositor
 
         return new AnalyticsSummary(
             [.. days.Select(d => new DailyCount(d.Date, d.Visitors, d.Views))],
-            await CountAsync(events.Select(e => e.Name), ct),
+            await CountAsync(events.Select(e => e.Source == null ? e.Name : e.Name + " · " + e.Source), ct),
             await CountAsync(pageViews.Select(e => e.Path), ct),
             await CountAsync(pageViews.Where(e => e.ReferrerHost != null).Select(e => e.ReferrerHost!), ct));
     }
@@ -146,15 +146,18 @@ internal sealed class AnalyticsRepository(AppDbContext db) : IAnalyticsRepositor
     private IQueryable<AnalyticsEvent> InPeriod(AnalyticsPeriod period) =>
         db.AnalyticsEvents.Where(e => e.CreatedAt >= period.From && e.CreatedAt < period.ToExclusive);
 
-    private static IQueryable<AnalyticsEvent> ApplyFilters(IQueryable<AnalyticsEvent> events, AnalyticsUsersFilter filter)
+    private IQueryable<AnalyticsEvent> ApplyFilters(IQueryable<AnalyticsEvent> events, AnalyticsUsersFilter filter)
     {
         if (filter.User is { } user)
         {
             var pattern = LikeContains(user);
-            events = Guid.TryParse(user, out var id)
-                ? events.Where(e => e.UserId == id || e.VisitorId == id
-                    || (e.Email != null && EF.Functions.ILike(e.Email, pattern)))
-                : events.Where(e => e.Email != null && EF.Functions.ILike(e.Email, pattern));
+            // Events counted by the server carry only the account.
+            var accounts = db.Users.Where(u => u.Email != null && EF.Functions.ILike(u.Email, pattern)).Select(u => u.Id);
+            var hasId = Guid.TryParse(user, out var id);
+            events = events.Where(e =>
+                (hasId && (e.UserId == id || e.VisitorId == id))
+                || (e.Email != null && EF.Functions.ILike(e.Email, pattern))
+                || (e.UserId != null && accounts.Contains(e.UserId.Value)));
         }
 
         if (filter.Ip is { } ip)

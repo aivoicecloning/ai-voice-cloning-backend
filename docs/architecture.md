@@ -34,8 +34,8 @@ add usings. `SourceLayoutTests` checks the layout.
 | Caller | Other modules used through contracts | Responsibility |
 | --- | --- | --- |
 | Identity | Billing, Voices, Speech, Support, Analytics | Sign-in bonus, voice transfer and ordered account cleanup |
-| Speech | Billing, Identity, Voices, Gateway | Plans, charges, key permissions, voice samples and synthesis |
-| Voices | Billing, Identity, Gateway | Quotas, training, language checks and webhook events |
+| Speech | Analytics, Billing, Identity, Voices, Gateway | Usage counts, plans, charges, key permissions, voice samples and synthesis |
+| Voices | Analytics, Billing, Identity, Gateway | Usage counts, quotas, training, language checks and webhook events |
 | Billing, Gateway, Analytics, Support | Common | Independent operations and shared abstractions |
 
 Use the owning module's narrow contracts for cross-module operations. For example, user lookup uses

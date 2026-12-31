@@ -16,6 +16,7 @@ internal sealed class AnalyticsEventConfiguration : IEntityTypeConfiguration<Ana
         builder.Property(e => e.Email).HasMaxLength(320);
         builder.Property(e => e.IpAddress).HasMaxLength(45);
         builder.Property(e => e.Country).HasMaxLength(2);
+        builder.Property(e => e.Source).HasMaxLength(20);
         builder.HasIndex(e => e.CreatedAt);
         builder.HasIndex(e => e.UserId);
         builder.HasIndex(e => e.IpAddress);

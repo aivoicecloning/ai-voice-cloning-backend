@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using VoiceCloning.Application.Analytics;
 using VoiceCloning.Application.Billing;
 using VoiceCloning.Application.Common;
 using VoiceCloning.Application.Gateway;
@@ -9,7 +10,7 @@ namespace VoiceCloning.Application.Voices;
 
 internal sealed class VoiceCreator(
     IVoiceRepository voices, IFileStorage files, IAudioNormalizer normalizer, ILanguageCatalog languages,
-    IPlanService plans, IUnitOfWork unitOfWork, IOptions<VoiceOptions> options, TimeProvider clock,
+    IPlanService plans, IUsageRecorder usage, IUnitOfWork unitOfWork, IOptions<VoiceOptions> options, TimeProvider clock,
     ILogger<VoiceCreator> logger) : IVoiceCreator
 {
     private const int MaxNameLength = 60;
@@ -35,6 +36,7 @@ internal sealed class VoiceCreator(
         var voice = Voice.CreateOwned(
             id, command.UserId, name, command.Language, sampleKey, transcript, clock.GetUtcNow());
         voices.Add(voice);
+        usage.Add(AnalyticsTools.VoiceCreated, command.UserId);
         await unitOfWork.SaveChangesAsync(ct);
         logger.LogInformation(
             "Voice {VoiceId} created by {UserId}, sample {Seconds:F1}s", id, command.UserId, audio.Duration.TotalSeconds);

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using VoiceCloning.Application.Analytics;
 using VoiceCloning.Application.Billing;
 using VoiceCloning.Application.Common;
 using VoiceCloning.Application.Speech;
@@ -27,7 +28,7 @@ public sealed class SpeechOrderingTests
         var trace = new OrderTrace { Conflict = true };
         var error = await Assert.ThrowsAsync<AppException>(() => trace.CreateAsync());
         Assert.Equal("too_many_active_jobs", error.Code);
-        Assert.Equal(["capacity", "prepare", "charge", "add", "save", "refund"], trace.Calls);
+        Assert.Equal(["capacity", "prepare", "charge", "add", "count", "save", "refund"], trace.Calls);
     }
 
     [Fact]
@@ -35,11 +36,11 @@ public sealed class SpeechOrderingTests
     {
         var trace = new OrderTrace { BrokerOffline = true };
         Assert.Same(trace.Job, await trace.CreateAsync());
-        Assert.Equal(["capacity", "prepare", "charge", "add", "save", "publish"], trace.Calls);
+        Assert.Equal(["capacity", "prepare", "charge", "add", "count", "save", "publish"], trace.Calls);
     }
 
     private sealed class OrderTrace : ISpeechJobFactory, ISpeechCapacityPolicy, ISpeechBilling,
-        ISpeechJobRepository, ISpeechJobPublisher, IUnitOfWork
+        ISpeechJobRepository, ISpeechJobPublisher, IUsageRecorder, IUnitOfWork
     {
         public LedgerResult Charge { get; init; } = LedgerResult.Applied;
         public bool Conflict { get; init; }
@@ -51,7 +52,7 @@ public sealed class SpeechOrderingTests
 
         public Task<SpeechJob> CreateAsync() =>
             new SpeechOrdering(factory: this, capacity: this, wallet: this, jobs: this, publisher: this,
-                unitOfWork: this, logger: NullLogger<SpeechOrdering>.Instance)
+                usage: this, unitOfWork: this, logger: NullLogger<SpeechOrdering>.Instance)
                 .CreateAsync(Job.UserId, Command, default);
 
         public Task RequireFreeSlotAsync(Guid userId, CancellationToken ct)
@@ -85,6 +86,12 @@ public sealed class SpeechOrderingTests
         {
             Assert.Same(Job, job);
             Calls.Add("add");
+        }
+
+        public void Add(string name, Guid userId)
+        {
+            Assert.Equal((AnalyticsTools.SpeechCreated, Job.UserId), (name, userId));
+            Calls.Add("count");
         }
 
         public Task SaveChangesAsync(CancellationToken ct)
